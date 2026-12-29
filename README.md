@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Programa de PC para **limpiar, personalizar y controlar** todas las Android TV, Google TV y Fire TV de tu red. Sin root, sin cuentas y sin anuncios: todo ocurre entre tu PC y tus teles.
+Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y Google TV de tu red. Sin root, sin cuentas y sin anuncios: todo ocurre entre tu PC y tus teles.
 
 ![Mis teles](docs/teles.png)
 
@@ -36,7 +36,7 @@ Descarga la última versión en **Releases**:
 
 ## Preparar la tele
 
-1. Ajustes > Información > pulsa 7 veces en «Compilación». En Fire TV, sobre el nombre del dispositivo.
+1. Ajustes > Información > pulsa 7 veces en «Compilación». En algunos modelos, sobre el nombre del dispositivo.
 2. En Opciones de desarrollador, activa la depuración USB, ADB o por red.
 3. En RenewYourTV pulsa **Buscar teles**. En la tele, marca «Permitir siempre» y acepta.
 

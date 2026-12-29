@@ -40,7 +40,7 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Icono en la lista de apps (necesario en Fire TV) -->
+            <!-- Icono en la lista de apps (necesario en teles de Amazon) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

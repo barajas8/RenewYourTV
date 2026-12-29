@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 
-/** Al encender, abre el RenewYourTV Launcher si el sistema no lo usa ya como inicio (p. ej. Fire TV). */
+/** Al encender, abre el RenewYourTV Launcher si el sistema no lo usa ya como inicio (p. ej. teles de Amazon). */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {

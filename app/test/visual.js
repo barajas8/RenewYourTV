@@ -35,7 +35,7 @@ module.exports = (v, app) => {
       await ir('rendimiento'); await filas('rendimiento'); await foto('10-rendimiento');
       await ir('archivos'); await filas('archivos'); await js("document.querySelector('.item .enl').click()"); await espera(hayTexto('main .fila .enl', 'Download'), 'carpeta'); await foto('11-archivos');
       await ir('perfiles'); await espera("document.querySelectorAll('.t').length===3", 'perfiles'); await foto('12-perfiles');
-      await clic(L('Copiar')); await dialogo('copiar'); await acepta(); await espera(hayTexto('.av', L('{0}: {1} cambios aplicados', 'Fire TV', '§').split('§')[1]), 'copiado');
+      await clic(L('Copiar')); await dialogo('copiar'); await acepta(); await espera(hayTexto('.av', L('{0}: {1} cambios aplicados', 'Oficina', '§').split('§')[1]), 'copiado');
       await ir('consola'); await js("(()=>{const i=document.querySelector('main input');i.value='getprop ro.product.model';i.form.requestSubmit()})()"); await espera(hayTexto('.salida', 'MIBOX4'), 'consola'); await foto('13-consola');
       await ir('historial'); await filas('historial'); await foto('9-historial');
       fs.writeFileSync(path.join(sal, 'faltan.json'), JSON.stringify(await js('[...window.__faltan]'), null, 1));

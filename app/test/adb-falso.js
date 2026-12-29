@@ -23,7 +23,7 @@ const [cmd, ...r] = args.slice(2);
 const LANZADOR = 'app.renewyourtv.launcher';
 const home = () => {
   if (t.terco) return 'com.otro.launcher';
-  if (t.fire) return 'com.amazon.tv.launcher';
+  if (t.amazon) return 'com.amazon.tv.launcher';
   const hay = (p) => t.apps[p] && !t.apps[p].des;
   return ['com.google.android.tvlauncher', t.home, LANZADOR].find(hay);
 };

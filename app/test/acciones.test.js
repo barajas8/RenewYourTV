@@ -21,7 +21,7 @@ test.after(() => fs.rmSync(dir, { recursive: true }));
 test('info y estados', async () => {
   const i = await T.info(X);
   a.equal(i.nombre, 'Tele del salón'); a.equal(i.id, 'XIAOMI1'); a.equal(i.lanzador.version, '2.0');
-  a.equal((await T.info(F)).fire, true);
+  a.equal((await T.info(F)).amazon, true); a.equal((await T.info(F)).nombre, 'Oficina');
   a.equal(await T.conectar('10.0.0.13:5555'), 'sin-autorizar');
   a.equal(await T.conectar('10.0.0.99:5555'), 'desconectada');
 });
@@ -52,11 +52,11 @@ test('lanzador en Android TV: ida y vuelta', async () => {
   await T.quitarLanzador(M, 'MIBOX1');
   a.equal(leer()[M].apps['com.google.android.tvlauncher'].des, false); a.equal('app.renewyourtv.launcher' in leer()[M].apps, false);
 });
-test('lanzador en Fire TV: respeta otros servicios de accesibilidad', async () => {
-  await T.ponerLanzador(F, 'FIRE1', apk);
+test('lanzador en teles de Amazon: respeta otros servicios de accesibilidad', async () => {
+  await T.ponerLanzador(F, 'AMAZON1', apk);
   a.equal(leer()[F].set.enabled_accessibility_services, 'otra.app/.Servicio:app.renewyourtv.launcher/app.renewyourtv.launcher.HomeGuard');
   a.equal((await T.info(F)).lanzador.activo, true);
-  await T.quitarLanzador(F, 'FIRE1');
+  await T.quitarLanzador(F, 'AMAZON1');
   a.equal(leer()[F].set.enabled_accessibility_services, 'otra.app/.Servicio');
 });
 test('configuración y ajustes', async () => {
@@ -100,8 +100,8 @@ test('memoria y enlaces', async () => {
 test('perfil: de una tele a otra', async () => {
   await T.desactivar(X, 'XIAOMI1', 'com.stremio.one'); await T.ponerAjuste(X, 'animaciones', '0');
   const p = await Ex.crearPerfil(X, 'Salón'); a.deepEqual(p.desactivadas, ['com.stremio.one']);
-  await T.ponerLanzador(F, 'FIRE1', apk);
-  const r = await Ex.aplicarPerfil(F, 'FIRE1', JSON.parse(JSON.stringify(p))); a.deepEqual(r.errores, []);
+  await T.ponerLanzador(F, 'AMAZON1', apk);
+  const r = await Ex.aplicarPerfil(F, 'AMAZON1', JSON.parse(JSON.stringify(p))); a.deepEqual(r.errores, []);
   a.ok(leer()[F].apps['com.stremio.one'].des); a.equal(leer()[F].set.animator_duration_scale, '0'); a.equal(leer()[F].cfg.config.fondo, false);
 });
 test('no desinstala la pantalla de inicio en uso', async () => {

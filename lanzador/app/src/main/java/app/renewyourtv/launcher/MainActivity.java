@@ -290,7 +290,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ajLp.leftMargin = dp(14);
         btnAjustes.setOnClickListener(v -> safeStart(new Intent(Settings.ACTION_SETTINGS)));
-        // Mantener OK en Ajustes: ir a la pantalla de inicio de Amazon (Fire TV) durante 1 minuto
+        // Mantener OK en Ajustes: ir a la pantalla de inicio de Amazon durante 1 minuto
         btnAjustes.setOnLongClickListener(v -> {
             Intent amz = getPackageManager().getLaunchIntentForPackage("com.amazon.tv.launcher");
             if (amz == null) return false;

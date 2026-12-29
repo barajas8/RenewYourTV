@@ -2,7 +2,7 @@
 
 [Español](README.md)
 
-Desktop app to **clean, customize and control** every Android TV, Google TV and Fire TV on your network. No root, no accounts, no ads: everything stays between your PC and your TVs.
+Desktop app to **clean, customize and control** every Android TV and Google TV on your network. No root, no accounts, no ads: everything stays between your PC and your TVs.
 
 ![My TVs](docs/tvs-en.png)
 
@@ -36,7 +36,7 @@ Download the latest version from **Releases**:
 
 ## Prepare the TV
 
-1. Settings > About > press “Build” 7 times. On Fire TV, press the device name.
+1. Settings > About > press “Build” 7 times. On some models, press the device name.
 2. In Developer options, turn on USB, ADB or network debugging.
 3. In RenewYourTV press **Search for TVs**. On the TV, tick “Always allow” and accept.
 

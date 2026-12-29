@@ -130,7 +130,7 @@ const paginas = {
         desconectada: 'Enciéndela y vuelve a buscar. Si ha cambiado de IP, se encontrará sola.',
       }[t.estado];
       return h('div', { class: 't' },
-        h('div', { class: 'cabt' }, h('div', {}, h('b', {}, nombreT(t)), h('div', { class: 'tenue peq' }, [t.modelo, t.fireos || (t.android && `Android ${t.android}`), t.ip].filter(Boolean).join(' · '))), h('span', { class: `est ${t.estado}` }, ESTADOS[t.estado])),
+        h('div', { class: 'cabt' }, h('div', {}, h('b', {}, nombreT(t)), h('div', { class: 'tenue peq' }, [t.modelo, t.android && `Android ${t.android}`, t.ip].filter(Boolean).join(' · '))), h('span', { class: `est ${t.estado}` }, ESTADOS[t.estado])),
         t.estado === 'lista' ? [barra('Almacenamiento', t.disco), barra('Memoria', t.memoria),
           h('div', { class: 'dato' }, h('span', { class: 'tenue' }, 'RenewYourTV Launcher'), h('span', {}, t.lanzador.version ? `${t.lanzador.version} · ${t.lanzador.activo ? L('es el inicio') : L('no es el inicio')}` : 'sin instalar'))]
           : h('p', { class: 'tenue peq' }, ayuda),
@@ -142,7 +142,7 @@ const paginas = {
           t.estado === 'desconectada' && h('button', { class: 'b mini', onclick: async () => { await llamar('olvidar', t.id); E.teles = E.teles.filter((x) => x !== t); pintar(); } }, 'Olvidar')));
     };
     main.replaceChildren(
-      cab('Mis teles', 'Todas las Android TV, Google TV y Fire TV de tu red',
+      cab('Mis teles', 'Todas las Android TV y Google TV de tu red',
         h('button', { class: 'b', onclick: () => formulario('Añadir por IP', 'La IP está en la tele: Ajustes > Red.', [{ n: 'Dirección IP', ej: '192.168.1.50' }], 'Conectar', async (d) => {
           const t = await llamar('conectar', d); poner(t); pintar();
           if (t.estado === 'desconectada') throw new Error('No responde. Comprueba que está encendida y con la depuración activada.');

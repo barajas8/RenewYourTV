@@ -75,7 +75,7 @@ async function estado(s, respaldo = '') {
 const HOME = 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME';
 
 async function info(s) {
-  const props = ['ro.serialno', 'ro.product.brand', 'ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk', 'ro.build.version.name'];
+  const props = ['ro.serialno', 'ro.product.brand', 'ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk'];
   const t = secciones(await shell(s, [
     ...props.map((p) => `echo @@${p.replace(/\W/g, '_')}; getprop ${p}`),
     'echo @@nombre; settings get global device_name', 'echo @@df; df -k /data', 'echo @@mem; cat /proc/meminfo',
@@ -85,15 +85,15 @@ async function info(s) {
   ].join('; '), { timeout: 20000 }));
   const marca = t.ro_product_brand || '';
   const inicio = ultimaLinea(t.home).split('/')[0];
-  const fire = /amazon/i.test(marca);
+  const amazon = /amazon/i.test(marca);
   const guardia = (t.acc || '').includes('HomeGuard') && (t.acc || '').includes(LANZADOR);
   return {
     id: t.ro_serialno || s, marca, modelo: t.ro_product_model || '?', android: t.ro_build_version_release || '?',
-    sdk: Number(t.ro_build_version_sdk) || 0, fireos: fire ? t.ro_build_version_name : '', fire,
-    nombre: t.nombre && t.nombre !== 'null' ? t.nombre : `${marca} ${t.ro_product_model || ''}`.trim(),
+    sdk: Number(t.ro_build_version_sdk) || 0, amazon,
+    nombre: t.nombre && t.nombre !== 'null' && !/fire ?tv/i.test(t.nombre) ? t.nombre : `${marca} ${t.ro_product_model || ''}`.trim(),
     disco: leerDf(t.df), memoria: leerMemoria(t.mem), encendida: !/Asleep|Dozing/.test(t.pantalla || ''),
     horas: Math.floor((parseFloat(t.uptime) || 0) / 3600),
-    lanzador: { version: ((t.rojo || '').match(/versionName=(\S+)/) || [])[1] || null, inicio, guardia, activo: inicio === LANZADOR || (fire && guardia) },
+    lanzador: { version: ((t.rojo || '').match(/versionName=(\S+)/) || [])[1] || null, inicio, guardia, activo: inicio === LANZADOR || (amazon && guardia) },
   };
 }
 
@@ -246,8 +246,8 @@ async function ponerLanzador(s, id, apk) {
   await instalar(s, apk);
   const t = await info(s);
   await ordenLanzador(s, 'leer');
-  if (t.fire) {
-    // Fire OS no deja cambiar el inicio: el servicio de accesibilidad del lanzador lo abre al pulsar Inicio.
+  if (t.amazon) {
+    // Las teles de Amazon no dejan cambiar el inicio: el servicio de accesibilidad del lanzador lo abre al pulsar Inicio.
     const l = (await listaAccesibilidad(s)).filter((x) => !esGuardia(x));
     await shell(s, `settings put secure enabled_accessibility_services ${comillas([...l, GUARDIA].join(':'))}`);
     await shell(s, 'settings put secure accessibility_enabled 1');

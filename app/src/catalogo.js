@@ -1,6 +1,6 @@
 'use strict';
 const { L } = require('./idioma');
-// Apps prescindibles. Probadas en Mi Box, Xiaomi TV y Fire TV.
+// Apps prescindibles. Probadas en Mi Box, Xiaomi TV y teles de Amazon.
 // segura: se marca sola al analizar. opcional: hay quien la usa, así que se deja a tu elección.
 const PRESCINDIBLES = {
   'com.google.android.tvrecommendations': ['Recomendaciones de Android TV', 'Filas de contenido sugerido', 'segura'],
@@ -15,16 +15,16 @@ const PRESCINDIBLES = {
   'com.mitv.tvhome.atv': ['PatchWall', 'Inicio alternativo de Xiaomi', 'segura'],
   'com.amazon.tv.acr': ['ACR de Amazon', 'Reconoce lo que ves para publicidad', 'segura'],
   'com.amazon.device.crashmanager': ['Informes de fallos de Amazon', 'Envía informes de fallos', 'segura'],
-  'com.amazon.tv.fw.metrics': ['Métricas de Fire TV', 'Rastreo de uso', 'segura'],
+  'com.amazon.tv.fw.metrics': ['Métricas de Amazon', 'Rastreo de uso', 'segura'],
   'com.amazon.wirelessmetrics.service': ['Métricas inalámbricas', 'Rastreo de red', 'segura'],
   'com.amazon.kso.blackbird': ['Blackbird', 'Servicio promocional de Amazon', 'segura'],
-  'com.amazon.ftvads.deeplinking': ['Anuncios de Fire TV', 'Publicidad en el inicio', 'segura'],
+  'com.amazon.ftvads.deeplinking': ['Anuncios de Amazon', 'Publicidad en el inicio', 'segura'],
   'com.amazon.sneakpeek': ['Sneak Peek', 'Avances promocionales', 'segura'],
   'com.amazon.shoptv.client': ['Compras de Amazon', 'Tienda en la tele', 'segura'],
-  'com.amazon.shoptv.firetv.client': ['Compras en Fire TV', 'Tienda en la tele', 'segura'],
-  'com.amazon.storm.lightning.tutorial': ['Tutorial de Fire TV', 'Guía de primer uso', 'segura'],
+  'com.amazon.shoptv.firetv.client': ['Compras en la tele', 'Tienda en la tele', 'segura'],
+  'com.amazon.storm.lightning.tutorial': ['Tutorial de inicio', 'Guía de primer uso', 'segura'],
   'com.amazon.tmm.tutorial': ['Tutorial de Amazon', 'Guía de primer uso', 'segura'],
-  'com.amazon.tv.releasenotes': ['Novedades de Fire TV', 'Notas de versión', 'segura'],
+  'com.amazon.tv.releasenotes': ['Novedades del sistema', 'Notas de versión', 'segura'],
   'com.google.android.play.games': ['Google Play Juegos', 'Juegos y logros', 'opcional'],
   'com.google.android.videos': ['Google TV / Play Películas', 'Compras y alquileres de Google', 'opcional'],
   'com.google.android.music': ['Google Play Música', 'Servicio ya cerrado', 'opcional'],
@@ -46,7 +46,7 @@ const NOMBRES = {
   'com.mediatek.wwtv.tvcenter': 'TV en directo', 'com.disney.disneyplus': 'Disney+', 'com.spotify.tv.android': 'Spotify',
   'com.plexapp.android': 'Plex', 'com.wbd.stream': 'Max', 'com.google.android.tvlauncher': 'Inicio de Android TV',
   'com.google.android.apps.tv.launcherx': 'Inicio de Google TV', 'com.google.android.leanbacklauncher': 'Inicio antiguo de Android TV',
-  'com.amazon.tv.launcher': 'Inicio de Fire TV', 'com.android.vending': 'Google Play Store', 'org.videolan.vlc': 'VLC',
+  'com.amazon.tv.launcher': 'Inicio de Amazon', 'com.android.vending': 'Google Play Store', 'org.videolan.vlc': 'VLC',
   'app.renewyourtv.launcher': 'RenewYourTV Launcher', 'com.android.tv.settings': 'Ajustes', 'com.google.android.gms': 'Servicios de Google Play',
   'com.spocky.projengmenu': 'Projectivy Launcher', 'com.wolf.google.lm': 'Wolf Launcher', 'com.esaba.downloader': 'Downloader',
 };
