@@ -1,0 +1,42 @@
+name: Publicar
+# Al subir una etiqueta v1.2.3 se crean los instaladores y se adjuntan a la versión.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release view "$TAG" || gh release create "$TAG" --title "RenewYourTV $TAG" --generate-notes
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+  instaladores:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - run: |
+          shopt -s nullglob
+          gh release upload "$TAG" dist/*.exe dist/*.zip dist/*.dmg dist/*.AppImage dist/*.tar.gz --clobber
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

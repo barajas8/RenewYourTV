@@ -1,0 +1,81 @@
+'use strict';
+const { L } = require('./idioma');
+// Apps prescindibles. Probadas en Mi Box, Xiaomi TV y Fire TV.
+// segura: se marca sola al analizar. opcional: hay quien la usa, así que se deja a tu elección.
+const PRESCINDIBLES = {
+  'com.google.android.tvrecommendations': ['Recomendaciones de Android TV', 'Filas de contenido sugerido', 'segura'],
+  'com.google.android.leanbacklauncher.recommendations': ['Recomendaciones del lanzador', 'Sugerencias del inicio antiguo', 'segura'],
+  'com.google.android.feedback': ['Comentarios de Google', 'Envío de informes a Google', 'segura'],
+  'com.google.android.tv.bugreportsender': ['Informes de errores', 'Envía informes de fallos', 'segura'],
+  'com.google.android.tvtutorials': ['Tutoriales de Android TV', 'Guías de primer uso', 'segura'],
+  'com.miui.tv.analytics': ['Analítica de Xiaomi', 'Rastreo de uso', 'segura'],
+  'com.xiaomi.statistic': ['Estadísticas de Xiaomi', 'Rastreo de uso', 'segura'],
+  'tv.alphonso.alphonso_eula': ['Alphonso', 'Reconoce lo que ves para publicidad', 'segura'],
+  'com.mitv.tvhome.michannel': ['Mi Channel', 'Contenido promocionado de Xiaomi', 'segura'],
+  'com.mitv.tvhome.atv': ['PatchWall', 'Inicio alternativo de Xiaomi', 'segura'],
+  'com.amazon.tv.acr': ['ACR de Amazon', 'Reconoce lo que ves para publicidad', 'segura'],
+  'com.amazon.device.crashmanager': ['Informes de fallos de Amazon', 'Envía informes de fallos', 'segura'],
+  'com.amazon.tv.fw.metrics': ['Métricas de Fire TV', 'Rastreo de uso', 'segura'],
+  'com.amazon.wirelessmetrics.service': ['Métricas inalámbricas', 'Rastreo de red', 'segura'],
+  'com.amazon.kso.blackbird': ['Blackbird', 'Servicio promocional de Amazon', 'segura'],
+  'com.amazon.ftvads.deeplinking': ['Anuncios de Fire TV', 'Publicidad en el inicio', 'segura'],
+  'com.amazon.sneakpeek': ['Sneak Peek', 'Avances promocionales', 'segura'],
+  'com.amazon.shoptv.client': ['Compras de Amazon', 'Tienda en la tele', 'segura'],
+  'com.amazon.shoptv.firetv.client': ['Compras en Fire TV', 'Tienda en la tele', 'segura'],
+  'com.amazon.storm.lightning.tutorial': ['Tutorial de Fire TV', 'Guía de primer uso', 'segura'],
+  'com.amazon.tmm.tutorial': ['Tutorial de Amazon', 'Guía de primer uso', 'segura'],
+  'com.amazon.tv.releasenotes': ['Novedades de Fire TV', 'Notas de versión', 'segura'],
+  'com.google.android.play.games': ['Google Play Juegos', 'Juegos y logros', 'opcional'],
+  'com.google.android.videos': ['Google TV / Play Películas', 'Compras y alquileres de Google', 'opcional'],
+  'com.google.android.music': ['Google Play Música', 'Servicio ya cerrado', 'opcional'],
+  'com.google.android.youtube.tvmusic': ['YouTube Music', 'Música', 'opcional'],
+  'com.google.android.youtube.tv': ['YouTube oficial', 'Solo si usas otra app de YouTube', 'opcional'],
+  'com.google.android.marvin.talkback': ['TalkBack', 'Lector de pantalla: accesibilidad', 'opcional'],
+  'com.google.android.backdrop': ['Modo ambiente', 'Salvapantallas con fotos', 'opcional'],
+  'com.xiaomi.mimusic2': ['Mi Music', 'Reproductor de Xiaomi', 'opcional'],
+  'com.mitv.gallery': ['Galería de Xiaomi', 'Visor de fotos', 'opcional'],
+  'com.amazon.bueller.photos': ['Amazon Photos', 'Fotos', 'opcional'],
+  'com.amazon.bueller.music': ['Amazon Music', 'Música', 'opcional'],
+  'com.amazon.minitv.android.app': ['Amazon miniTV', 'Vídeo gratuito con anuncios', 'opcional'],
+  'com.amazon.gamehub': ['Juegos de Amazon', 'Centro de juegos', 'opcional'],
+};
+
+const NOMBRES = {
+  'com.stremio.one': 'Stremio', 'io.gh.reisxd.tizentube.cobalt': 'TizenTube', 'com.amazon.firetv.youtube': 'YouTube',
+  'org.xbmc.kodi': 'Kodi', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.netflix.ninja': 'Netflix',
+  'com.mediatek.wwtv.tvcenter': 'TV en directo', 'com.disney.disneyplus': 'Disney+', 'com.spotify.tv.android': 'Spotify',
+  'com.plexapp.android': 'Plex', 'com.wbd.stream': 'Max', 'com.google.android.tvlauncher': 'Inicio de Android TV',
+  'com.google.android.apps.tv.launcherx': 'Inicio de Google TV', 'com.google.android.leanbacklauncher': 'Inicio antiguo de Android TV',
+  'com.amazon.tv.launcher': 'Inicio de Fire TV', 'com.android.vending': 'Google Play Store', 'org.videolan.vlc': 'VLC',
+  'app.renewyourtv.launcher': 'RenewYourTV Launcher', 'com.android.tv.settings': 'Ajustes', 'com.google.android.gms': 'Servicios de Google Play',
+  'com.spocky.projengmenu': 'Projectivy Launcher', 'com.wolf.google.lm': 'Wolf Launcher', 'com.esaba.downloader': 'Downloader',
+};
+
+const LANZADORES_DE_SERIE = ['com.google.android.tvlauncher', 'com.google.android.leanbacklauncher', 'com.google.android.apps.tv.launcherx'];
+
+// Desactivar esto puede dejar la tele inservible o sin forma de recuperarla.
+const PROTEGIDAS = [
+  /^android$/, /^com\.android\.(systemui|settings|shell|bluetooth|phone|packageinstaller|permissioncontroller|se|keychain|certinstaller|location|server|providers|tv\.settings|networkstack|externalstorage|inputmethod)/,
+  /^com\.google\.android\.(gms|gsf|packageinstaller|permissioncontroller|ext\.|webview|networkstack|inputmethod|tungsten|modulemetadata|providers)/,
+  /^com\.amazon\.(tv\.launcher|firehomestarter|tv\.settings|device\.software|device\.settings|imp|dcp|identity|tv\.ime|tv\.keypolicymanager|tv\.devicecontrol|connectivity)/,
+  /^com\.(mediatek|droidlogic|realtek|amlogic|mstar)\./, /^mitv\.service$/, /overlay/, /webview/, /^com\.netflix\.partner/,
+  // Entradas HDMI, sintonizador, mando, actualizaciones y configuración de cualquier marca.
+  /(tvinput|tv\.input|inputservice|hdmi|cec|tuner|remote(control|service)|bluetooth|\.ota|updater|systemupdate|setupwizard|\.wifi)/i, /^app\.renewyourtv\.launcher$/,
+];
+
+// Nombres típicos de rastreo o demostración en cualquier marca. Nunca se marcan solas.
+const SOSPECHOSA = /(^|[._])(analytics?|telemetry|metrics?|statistics?|bugreport(sender)?|crash(manager|report(er)?)|acr|retaildemo|demomode|adservice|advertising|samba|alphonso)([._]|$)/i;
+const sospechosa = (p) => SOSPECHOSA.test(p) && !protegida(p);
+
+const PAQUETE = /^[A-Za-z][\w]*(\.[\w]+)+$|^android$/;
+const protegida = (p) => PROTEGIDAS.some((r) => r.test(p));
+
+function nombre(p) {
+  if (NOMBRES[p]) return L(NOMBRES[p]);
+  if (PRESCINDIBLES[p]) return L(PRESCINDIBLES[p][0]);
+  const partes = p.split('.').filter((x) => !/^(com|org|net|tv|io|es|android|google|app|apps|amazon|xiaomi|mitv)$/.test(x));
+  const n = (partes.length ? partes : p.split('.')).slice(-2).join(' ').replace(/_/g, ' ');
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+module.exports = { PRESCINDIBLES, NOMBRES, LANZADORES_DE_SERIE, PAQUETE, protegida, sospechosa, nombre };

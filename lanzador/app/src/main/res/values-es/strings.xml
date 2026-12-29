@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">RenewYourTV Launcher</string>
+    <string name="btn_apps">▦  Apps</string>
+    <string name="btn_entrada">⇄  Entrada</string>
+    <string name="btn_ajustes">⚙  Ajustes</string>
+    <string name="apps">Apps</string>
+    <string name="entrada">Entrada</string>
+    <string name="fila_vacia">Fila vacía · Entra en «Apps» y mantén pulsado OK sobre una app para añadirla aquí</string>
+    <string name="apps_ayuda">Mantén pulsado OK sobre una app para añadirla a la fila de inicio</string>
+    <string name="todas_en_fila">Todas tus apps están en la fila de inicio.</string>
+    <string name="mover_izq">◀  Mover a la izquierda</string>
+    <string name="mover_der">▶  Mover a la derecha</string>
+    <string name="quitar">✕  Quitar de la fila</string>
+    <string name="anadir">★  Añadir a la fila de inicio</string>
+    <string name="info_app">ⓘ  Información de la app</string>
+    <string name="anadida">%1$s añadida a la fila</string>
+    <string name="no_abre_app">No se puede abrir esta app</string>
+    <string name="entradas_cargando">Las entradas aún se están cargando, abriendo la TV…</string>
+    <string name="sin_conectar">(sin conectar)</string>
+    <string name="no_abre_tv">No se ha podido abrir la TV</string>
+    <string name="no_abre">No se ha podido abrir</string>
+    <string name="guardia_nombre">RenewYourTV Launcher como inicio</string>
+    <string name="guardia_desc">Cuando aparece la pantalla de inicio de Amazon, abre el RenewYourTV Launcher en su lugar. Solo mira qué app está en pantalla; no lee ningún contenido.</string>
+</resources>

@@ -1,0 +1,20 @@
+# Privado o local: clave de firma, herramientas de compilación y copias
+/herramientas/
+/RenewYourTV/
+/instaladores/
+/clave/
+*.keystore
+*.jks
+local.properties
+
+# Generado
+node_modules/
+/app/adb/
+/app/dist/
+/app/datos/
+/lanzador/.gradle/
+/lanzador/build/
+/lanzador/app/build/
+*.log
+.DS_Store
+Thumbs.db

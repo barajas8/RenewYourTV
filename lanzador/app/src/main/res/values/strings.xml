@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">RenewYourTV Launcher</string>
+    <string name="btn_apps">▦  Apps</string>
+    <string name="btn_entrada">⇄  Inputs</string>
+    <string name="btn_ajustes">⚙  Settings</string>
+    <string name="apps">Apps</string>
+    <string name="entrada">Input</string>
+    <string name="fila_vacia">Empty row · Open “Apps” and hold OK on an app to add it here</string>
+    <string name="apps_ayuda">Hold OK on an app to add it to the home row</string>
+    <string name="todas_en_fila">All your apps are on the home row.</string>
+    <string name="mover_izq">◀  Move left</string>
+    <string name="mover_der">▶  Move right</string>
+    <string name="quitar">✕  Remove from row</string>
+    <string name="anadir">★  Add to home row</string>
+    <string name="info_app">ⓘ  App info</string>
+    <string name="anadida">%1$s added to the row</string>
+    <string name="no_abre_app">This app can’t be opened</string>
+    <string name="entradas_cargando">Inputs are still loading, opening TV…</string>
+    <string name="sin_conectar">(not connected)</string>
+    <string name="no_abre_tv">Couldn’t open TV</string>
+    <string name="no_abre">Couldn’t open</string>
+    <string name="guardia_nombre">RenewYourTV Launcher as home</string>
+    <string name="guardia_desc">When Amazon’s home screen appears, opens RenewYourTV Launcher instead. It only checks which app is on screen; it reads no content.</string>
+</resources>

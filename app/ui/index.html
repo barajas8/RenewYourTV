@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>RenewYourTV</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<aside>
+  <div class="marca"><img src="icono.png" alt=""><b>RenewYourTV</b></div>
+  <nav id="nav">
+    <button data-p="teles">Mis teles</button>
+    <button data-p="limpieza">Limpieza</button>
+    <button data-p="apps">Aplicaciones</button>
+    <button data-p="rendimiento">Rendimiento</button>
+    <button data-p="archivos">Archivos</button>
+    <button data-p="personalizar">Personalizar</button>
+    <button data-p="mando">Mando</button>
+    <button data-p="ajustes">Ajustes de la tele</button>
+    <button data-p="perfiles">Perfiles</button>
+    <button data-p="consola">Consola</button>
+    <button data-p="historial">Deshacer cambios</button>
+  </nav>
+  <div id="pie"></div>
+</aside>
+<div class="cuerpo">
+  <header><span class="tenue">Actuar en</span><div id="chips"></div></header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="avisos" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script src="extras.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

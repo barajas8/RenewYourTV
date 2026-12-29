@@ -1,0 +1,97 @@
+{
+  "name": "renewyourtv",
+  "productName": "RenewYourTV",
+  "version": "1.1.0",
+  "description": "Limpia, personaliza y controla las Android TV, Google TV y Fire TV de tu red",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "preparar": "node scripts/preparar-adb.js",
+    "prestart": "npm run preparar",
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "textos": "node scripts/textos.js",
+    "predist": "npm run preparar",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
+  "author": "RenewYourTV",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "build": {
+    "appId": "app.renewyourtv",
+    "productName": "RenewYourTV",
+    "electronLanguages": [
+      "es",
+      "en",
+      "en-US",
+      "es-419",
+      "en-GB"
+    ],
+    "directories": {
+      "buildResources": "recursos",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "ui/**",
+      "idiomas/**"
+    ],
+    "extraResources": [
+      {
+        "from": "adb",
+        "to": "adb"
+      },
+      {
+        "from": "recursos/RenewYourTVLauncher.apk",
+        "to": "RenewYourTVLauncher.apk"
+      }
+    ],
+    "artifactName": "RenewYourTV-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "recursos/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "RenewYourTV-${version}-instalador.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "icon": "recursos/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "icon": "recursos/icon.png"
+    }
+  }
+}

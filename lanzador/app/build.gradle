@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.renewyourtv.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.renewyourtv.launcher'
+        minSdk 22
+        targetSdk 34
+        versionCode 9
+        versionName '2.3'
+    }
+
+    // Clave de firma propia (no está en el repositorio): clave/debug.keystore o la variable RENEWYOURTV_KEYSTORE.
+    // Sin ella se firma con la clave de depuración de tu equipo; ese APK no puede actualizar uno firmado con otra.
+    def clave = [System.getenv('RENEWYOURTV_KEYSTORE'), '../clave/debug.keystore']
+            .findAll { it }.collect { rootProject.file(it) }.find { it.exists() }
+    signingConfigs {
+        if (clave != null) {
+            rojo {
+                storeFile clave
+                storePassword System.getenv('RENEWYOURTV_KEYSTORE_PASS') ?: 'android'
+                keyAlias System.getenv('RENEWYOURTV_KEY_ALIAS') ?: 'androiddebugkey'
+                keyPassword System.getenv('RENEWYOURTV_KEYSTORE_PASS') ?: 'android'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig clave != null ? signingConfigs.rojo : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

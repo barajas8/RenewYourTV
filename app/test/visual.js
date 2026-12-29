@@ -1,0 +1,49 @@
+'use strict';
+// Recorre la interfaz con teles simuladas, captura cada pantalla y falla si hay errores de consola.
+const fs = require('fs');
+const path = require('path');
+const red = require('../src/red');
+module.exports = (v, app) => {
+  red.escanear = async () => ({ conAdb: ['10.0.0.11', '10.0.0.12', '10.0.0.10', '10.0.0.13'], sinAdb: ['10.0.0.14'] });
+  const sal = process.env.RENEWYOURTV_PRUEBA;
+  const errores = [];
+  v.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') errores.push(e.message); });
+  const js = (c) => v.webContents.executeJavaScript(c);
+  const espera = async (c, n) => { for (let i = 0; i < 100; i++) { if (await js(c)) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('No llegó: ' + n); };
+  const foto = async (n) => { v.webContents.invalidate(); await new Promise((r) => setTimeout(r, 250)); fs.writeFileSync(path.join(sal, n + '.png'), (await v.webContents.capturePage()).toPNG()); };
+  const clic = (t) => js(`(()=>{const b=[...document.querySelectorAll('dialog[open] button, main button')].find(b=>b.textContent.trim()===${JSON.stringify(t)});if(!b)throw new Error('sin botón ${t}');b.click()})()`);
+  const ir = (p) => js(`document.querySelector('[data-p=${p}]').click()`);
+  v.webContents.once('did-finish-load', async () => {
+    let c = 0;
+    try {
+      v.showInactive();
+      await espera("document.querySelectorAll('.t').length===5", 'teles'); await foto('1-teles');
+      const { L } = require('../src/idioma');
+      const hayTexto = (sel, t) => `[...document.querySelectorAll('${sel}')].some(b=>b.textContent.includes(${JSON.stringify(t)}))`;
+      const acepta = () => js("document.querySelector('dialog .pri').click()");
+      const dialogo = (n) => espera("document.querySelector('dialog').open", n);
+      const filas = (n) => espera("document.querySelectorAll('main .item').length>1", n);
+      await ir('limpieza'); await clic(L('Analizar')); await espera("document.querySelectorAll('.t').length===3", 'análisis'); await foto('2-limpieza');
+      await clic(L('Limpiar')); await dialogo('confirmar'); await foto('3-confirmar'); await acepta(); await espera("document.querySelector('.grande')", 'fin'); await foto('4-limpio');
+      await ir('apps'); await filas('apps'); await foto('5-apps');
+      await js("[...document.querySelectorAll('.item .b')].find(b=>b.textContent==='⋯').click()"); await dialogo('más'); await foto('5b-mas'); await js("document.querySelector('dialog').close()");
+      await ir('personalizar'); await espera("document.querySelector('.tv .dock')", 'vista'); await js("document.querySelectorAll('.tema')[1].click()"); await new Promise((r) => setTimeout(r, 300)); await foto('6-personalizar');
+      await clic(L('Instalar y usar como inicio')); await espera(hayTexto('.b.pri', L('Aplicar a {0} teles', 3)), 'instalado');
+      await clic(L('Aplicar a {0} teles', 3)); await espera(hayTexto('.av', L('Aplicado')), 'aplicado');
+      await ir('mando'); await clic(L('Ver pantalla')); await espera("document.querySelector('.pant img')", 'pantalla'); await foto('7-mando');
+      await ir('ajustes'); await espera("document.querySelectorAll('main select').length===6", 'ajustes'); await foto('8-ajustes');
+      await ir('rendimiento'); await filas('rendimiento'); await foto('10-rendimiento');
+      await ir('archivos'); await filas('archivos'); await js("document.querySelector('.item .enl').click()"); await espera(hayTexto('main .fila .enl', 'Download'), 'carpeta'); await foto('11-archivos');
+      await ir('perfiles'); await espera("document.querySelectorAll('.t').length===3", 'perfiles'); await foto('12-perfiles');
+      await clic(L('Copiar')); await dialogo('copiar'); await acepta(); await espera(hayTexto('.av', L('{0}: {1} cambios aplicados', 'Fire TV', '§').split('§')[1]), 'copiado');
+      await ir('consola'); await js("(()=>{const i=document.querySelector('main input');i.value='getprop ro.product.model';i.form.requestSubmit()})()"); await espera(hayTexto('.salida', 'MIBOX4'), 'consola'); await foto('13-consola');
+      await ir('historial'); await filas('historial'); await foto('9-historial');
+      fs.writeFileSync(path.join(sal, 'faltan.json'), JSON.stringify(await js('[...window.__faltan]'), null, 1));
+      const mal = await js("[...document.querySelectorAll('.av.mal')].map(x=>x.textContent)");
+      if (mal.length) errores.push(...mal);
+    } catch (e) { errores.push(e.message); await foto('error'); }
+    if (errores.length) c = 1;
+    fs.writeFileSync(path.join(sal, 'resultado.txt'), c ? 'MAL\n' + errores.join('\n') : 'BIEN');
+    app.exit(c);
+  });
+};

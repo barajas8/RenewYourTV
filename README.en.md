@@ -1,0 +1,79 @@
+# RenewYourTV
+
+[Español](README.md)
+
+Desktop app to **clean, customize and control** every Android TV, Google TV and Fire TV on your network. No root, no accounts, no ads: everything stays between your PC and your TVs.
+
+![My TVs](docs/tvs-en.png)
+
+## Features
+
+| | |
+|---|---|
+| **My TVs** | Finds them on the network and shows storage, memory and status |
+| **Cleanup** | Clears cache, closes background apps, disables unneeded apps and moves forgotten files to the PC |
+| **Apps** | Installs APK, APKS, XAPK and APKM; opens, closes, disables, uninstalls, backs up or clears data, on several TVs at once |
+| **Performance** | Shows what is using memory, with a button to free it |
+| **Files** | Browse the TV and its USB drives; send, download and delete |
+| **Customize** | Installs RenewYourTV Launcher, an ad-free home screen, and changes colors, wallpaper, clock, cards and favorites with a live preview |
+| **Remote** | Control from the PC keyboard, live screen, screenshots, recording and link opening |
+| **Settings** | Animations, screensaver, ad-blocking DNS, text size, CEC |
+| **Profiles** | Save how one TV is set up and repeat it on others |
+| **Console** | ADB commands for advanced users |
+| **Undo** | Re-enable anything you disabled |
+
+![Customize](docs/customize-en.png)
+
+## Install
+
+Download the latest version from **Releases**:
+
+- **Windows:** `instalador.exe`, or the `.zip` to run without installing. It isn’t signed, so Windows may warn you: “More info” > “Run anyway”.
+- **macOS:** `.dmg`. The first time, allow it in System Settings > Privacy & Security.
+- **Linux:** `.AppImage` or `.tar.gz`.
+
+**Portable mode:** create a folder called `datos` next to the program and everything is stored there.
+
+## Prepare the TV
+
+1. Settings > About > press “Build” 7 times. On Fire TV, press the device name.
+2. In Developer options, turn on USB, ADB or network debugging.
+3. In RenewYourTV press **Search for TVs**. On the TV, tick “Always allow” and accept.
+
+If your TV only offers “Wireless debugging” (Android 11 or later), use **Pair**. If it’s on another subnet, add it under **Networks**.
+
+> Debugging lets the TV be controlled over the network. Only accept your own computers, and turn it off if you don’t use it.
+
+## Safety
+
+- Apps are **disabled**, not deleted, and can be re-enabled.
+- The app refuses to disable known system parts (settings, HDMI inputs, updates…) and the active home screen. No list covers every model: review the selection before cleaning.
+- During cleanup, a file is only deleted from the TV if its copy on the PC is complete.
+- The **Console** has no safeguards.
+
+## Limitations
+
+- Debugging must be enabled on each TV. Tizen, webOS, Roku and VIDAA are not supported.
+- ADB can’t type accented characters.
+- Protected video (Netflix, etc.) appears black in screenshots and recordings.
+- Turning a TV on from the PC only works if it stays on the network in standby.
+
+## Development
+
+Requires Node.js 22 or later.
+
+```bash
+cd app
+npm ci
+npm start        # opens the app (downloads ADB the first time)
+npm test         # tests with simulated TVs
+npm run dist     # builds the installers into app/dist
+```
+
+- `app/`: desktop app (Electron). `lanzador/`: RenewYourTV Launcher, the Android launcher.
+- **Release:** change `version` in `app/package.json` and push a `v1.2.3` tag; GitHub builds the installers.
+- **Translate:** copy `app/idiomas/en.json` using your language code (`fr.json`, `pt.json`…) and translate the values. It shows up in the app automatically, and `npm test` reports anything missing.
+
+## License
+
+[MIT](LICENSE). Installers include Google’s ADB under its own license (`NOTICE.txt`). Independent project, not affiliated with Google, Amazon, Xiaomi or any other brand mentioned.

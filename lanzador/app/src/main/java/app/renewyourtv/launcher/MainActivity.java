@@ -1,0 +1,781 @@
+package app.renewyourtv.launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.Uri;
+import android.media.tv.TvContract;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextClock;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Lanzador minimalista para Android TV:
+ *  - Fondo degradado rojo -> negro.
+ *  - Reloj y fecha arriba a la izquierda.
+ *  - Botones "Apps" y "Ajustes" arriba a la derecha.
+ *  - Una sola fila de apps favoritas abajo (las eliges tú).
+ *  - El resto de apps, dentro del botón "Apps".
+ * Mantén pulsado OK sobre una app para añadirla, quitarla o moverla.
+ */
+public class MainActivity extends Activity {
+
+    private static final String PREFS = "lanzador";
+    private static final String KEY_FAVS = "favoritas";
+    private static final String KEY_INIT = "iniciado";
+
+    // Apps que se añaden a la fila la primera vez, solo si están instaladas.
+    private static final String[] FAVS_INICIALES = {
+            "com.stremio.one",
+            "io.gh.reisxd.tizentube.cobalt",
+            "com.amazon.firetv.youtube",
+            "com.google.android.youtube.tv",
+            "org.xbmc.kodi",
+            "com.amazon.amazonvideo.livingroom",
+            "com.netflix.ninja",
+            "com.mediatek.wwtv.tvcenter"
+    };
+
+    private Config cfg = new Config();
+    private int cardW = 168, cardH = 95; // dp, proporción 16:9 (banner TV)
+    private static WeakReference<MainActivity> actual = new WeakReference<>(null);
+
+    /** La app de PC ha cambiado la configuración: volver a dibujar si está abierto. */
+    static void recargar() {
+        MainActivity m = actual.get();
+        if (m != null && !m.isFinishing()) m.recreate();
+    }
+
+    static class App {
+        String pkg;
+        String label;
+        Drawable banner;
+        Drawable icon;
+    }
+
+    private final Map<String, App> apps = new LinkedHashMap<>();
+    private final List<String> favs = new ArrayList<>();
+
+    private LinearLayout row;
+    private TextView rowHint;
+    private FrameLayout appsPanel;
+    private GridLayout grid;
+    private TextView btnApps;
+    private View topBar, dockView;
+    private LinearLayout entradaBox;
+    private final android.os.Handler handler = new android.os.Handler();
+    private TvInputManager.TvInputCallback tvCallback;
+    private final Runnable checkInputs = this::updateEntrada;
+    private BroadcastReceiver pkgReceiver;
+
+    // ---------------------------------------------------------------- ciclo de vida
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        actual = new WeakReference<>(this);
+        cfg = Config.leer(this);
+        cardW = cfg.tarjeta;
+        cardH = Math.round(cardW * 9 / 16f);
+        setContentView(buildUi());
+
+        pkgReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) { reload(); }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        f.addDataScheme("package");
+        registerReceiver(pkgReceiver, f);
+
+        try {
+            TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+            if (tim != null) {
+                tvCallback = new TvInputManager.TvInputCallback() {
+                    @Override public void onInputAdded(String id) { updateEntrada(); }
+                    @Override public void onInputRemoved(String id) { updateEntrada(); }
+                    @Override public void onInputStateChanged(String id, int st) { updateEntrada(); }
+                };
+                tim.registerCallback(tvCallback, handler);
+            }
+        } catch (Exception ignored) { }
+        // Reintentos tras el arranque
+        for (int ms : new int[]{2000, 5000, 10000, 20000, 40000, 60000}) handler.postDelayed(checkInputs, ms);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        reload();
+        updateEntrada();
+    }
+
+    private void updateEntrada() {
+        if (entradaBox == null) return;
+        if (!cfg.btnEntrada) { entradaBox.setVisibility(View.GONE); return; }
+        boolean has = !getTvInputs().isEmpty();
+        entradaBox.setVisibility(has ? View.VISIBLE : View.GONE);
+        if (has) {
+            try { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("tiene_entradas", true).apply(); }
+            catch (Exception ignored) { }
+        } else if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("tiene_entradas", false)) {
+            // Ya sabemos que este aparato tiene entradas: no ocultar el botón mientras arrancan.
+            entradaBox.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
+        handler.removeCallbacksAndMessages(null);
+        try {
+            TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+            if (tim != null && tvCallback != null) tim.unregisterCallback(tvCallback);
+        } catch (Exception ignored) { }
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // Pulsar "Inicio" estando ya en el lanzador cierra el panel de apps.
+        hideAppsPanel();
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Un lanzador no se cierra con Atrás.
+        if (appsPanel.getVisibility() == View.VISIBLE) hideAppsPanel();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            View f = getCurrentFocus();
+            if (f != null && f.getTag() instanceof String) {
+                showOptions((String) f.getTag(), f.getParent() == row);
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    // ---------------------------------------------------------------- interfaz
+
+    private View buildUi() {
+        FrameLayout root = new FrameLayout(this);
+        GradientDrawable.Orientation dir = cfg.direccion.equals("vertical") ? GradientDrawable.Orientation.TOP_BOTTOM
+                : cfg.direccion.equals("horizontal") ? GradientDrawable.Orientation.LEFT_RIGHT
+                : GradientDrawable.Orientation.TL_BR;
+        root.setBackground(new GradientDrawable(dir, new int[]{cfg.c1, cfg.c2, cfg.c3}));
+        root.setClipChildren(false);
+        Bitmap foto = cfg.cargarFondo(this);
+        if (foto != null) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(foto);
+            iv.setColorFilter(Color.argb(cfg.oscurecer * 255 / 100, 0, 0, 0));
+            root.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+
+        // --- Barra superior
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(48), dp(28), dp(48), 0);
+
+        TextClock hora = new TextClock(this);
+        String fh = cfg.reloj24 ? "HH:mm" : "h:mm";
+        hora.setFormat24Hour(fh);
+        hora.setFormat12Hour(fh);
+        hora.setVisibility(cfg.reloj ? View.VISIBLE : View.GONE);
+        hora.setTextColor(Color.WHITE);
+        hora.setTextSize(TypedValue.COMPLEX_UNIT_SP, 52);
+        hora.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        top.addView(hora);
+
+        View sep = new View(this);
+        sep.setBackgroundColor(0x80FFFFFF);
+        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(dp(2), dp(36));
+        sepLp.setMargins(dp(20), 0, dp(20), 0);
+        sep.setVisibility(cfg.reloj && cfg.fecha ? View.VISIBLE : View.GONE);
+        top.addView(sep, sepLp);
+
+        TextClock fecha = new TextClock(this);
+        String fmt = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM");
+        fecha.setFormat24Hour(fmt);
+        fecha.setFormat12Hour(fmt);
+        fecha.setAllCaps(true);
+        fecha.setLetterSpacing(0.08f);
+        fecha.setTextColor(0xDDFFFFFF);
+        fecha.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        fecha.setVisibility(cfg.fecha ? View.VISIBLE : View.GONE);
+        top.addView(fecha);
+
+        if (!cfg.titulo.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText(cfg.titulo);
+            t.setTextColor(Color.WHITE);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            t.setSingleLine(true);
+            t.setPadding(cfg.reloj || cfg.fecha ? dp(24) : 0, 0, 0, 0);
+            top.addView(t);
+        }
+
+        View spacer = new View(this);
+        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        btnApps = pillButton(getString(R.string.btn_apps));
+        btnApps.setOnClickListener(v -> showAppsPanel());
+        // Botón "Entrada": se muestra cuando el sistema publica entradas de TV (HDMI, TDT...).
+        // Tras encender la tele las entradas tardan unos segundos en aparecer, por eso
+        // se vuelve a comprobar en onResume, con reintentos y al recibir avisos del sistema.
+        entradaBox = new LinearLayout(this);
+        entradaBox.setOrientation(LinearLayout.HORIZONTAL);
+        entradaBox.setClipChildren(false);
+        TextView btnEntrada = pillButton(getString(R.string.btn_entrada));
+        btnEntrada.setOnClickListener(v -> showInputs());
+        entradaBox.addView(btnEntrada);
+        entradaBox.addView(new View(this), new LinearLayout.LayoutParams(dp(14), 1));
+        entradaBox.setVisibility(View.GONE);
+        top.addView(entradaBox);
+        btnApps.setVisibility(cfg.btnApps ? View.VISIBLE : View.GONE);
+        top.addView(btnApps);
+
+        TextView btnAjustes = pillButton(getString(R.string.btn_ajustes));
+        LinearLayout.LayoutParams ajLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ajLp.leftMargin = dp(14);
+        btnAjustes.setOnClickListener(v -> safeStart(new Intent(Settings.ACTION_SETTINGS)));
+        // Mantener OK en Ajustes: ir a la pantalla de inicio de Amazon (Fire TV) durante 1 minuto
+        btnAjustes.setOnLongClickListener(v -> {
+            Intent amz = getPackageManager().getLaunchIntentForPackage("com.amazon.tv.launcher");
+            if (amz == null) return false;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putLong(HomeGuard.KEY_PAUSA, System.currentTimeMillis() + 60_000).apply();
+            amz.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            safeStart(amz);
+            return true;
+        });
+        top.addView(btnAjustes, ajLp);
+
+        topBar = top;
+        root.addView(top, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // --- Fila de favoritas (abajo)
+        FrameLayout dock = new FrameLayout(this);
+        GradientDrawable dockBg = new GradientDrawable();
+        dockBg.setColor(Color.argb(cfg.dock * 255 / 100, 0, 0, 0));
+        dockBg.setCornerRadius(dp(28));
+        dock.setBackground(dockBg);
+        dock.setClipChildren(false);
+        dock.setPadding(dp(18), dp(14), dp(18), dp(6));
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setClipChildren(false);
+        hs.setClipToPadding(false);
+        hs.setFillViewport(false);
+
+        row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
+        row.setPadding(dp(10), dp(10), dp(10), 0);
+        hs.addView(row);
+        dock.addView(hs);
+
+        rowHint = new TextView(this);
+        rowHint.setText(R.string.fila_vacia);
+        rowHint.setTextColor(0xCCFFFFFF);
+        rowHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        rowHint.setGravity(Gravity.CENTER);
+        rowHint.setPadding(dp(24), dp(40), dp(24), dp(40));
+        dock.addView(rowHint, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        dockLp.setMargins(dp(40), 0, dp(40), dp(36));
+        dockView = dock;
+        root.addView(dock, dockLp);
+
+        // --- Panel "Apps" (resto de aplicaciones)
+        appsPanel = new FrameLayout(this);
+        appsPanel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{cfg.c2, mezclaNegro(cfg.c2), 0xFF000000}));
+        appsPanel.setClickable(true);
+        appsPanel.setElevation(dp(40));
+        appsPanel.setVisibility(View.GONE);
+
+        LinearLayout panelCol = new LinearLayout(this);
+        panelCol.setOrientation(LinearLayout.VERTICAL);
+        panelCol.setPadding(dp(56), dp(36), dp(56), 0);
+
+        TextView titulo = new TextView(this);
+        titulo.setText(R.string.apps);
+        titulo.setTextColor(Color.WHITE);
+        titulo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+        panelCol.addView(titulo);
+
+        TextView sub = new TextView(this);
+        sub.setText(R.string.apps_ayuda);
+        sub.setTextColor(0x99FFFFFF);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        sub.setPadding(0, dp(4), 0, dp(12));
+        panelCol.addView(sub);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setClipChildren(false);
+        sv.setClipToPadding(false);
+        sv.setPadding(0, dp(10), 0, dp(40));
+        grid = new GridLayout(this);
+        // Columnas según el ancho real: tarjeta + márgenes + hueco para el zoom al enfocar.
+        float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        int cols = Math.max(2, (int) ((wDp - 2 * 56 - 40) / (cardW + 32)));
+        grid.setColumnCount(cols);
+        grid.setClipChildren(false);
+        grid.setClipToPadding(false);
+        grid.setPadding(dp(4), dp(10), dp(4), 0);
+        sv.addView(grid);
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f);
+        svLp.gravity = Gravity.CENTER_HORIZONTAL;
+        panelCol.addView(sv, svLp);
+
+        appsPanel.addView(panelCol);
+        root.addView(appsPanel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        return root;
+    }
+
+    private TextView pillButton(String text) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setPadding(dp(20), dp(9), dp(20), dp(9));
+        b.setFocusable(true);
+        b.setClickable(true);
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setCornerRadius(dp(40));
+        normal.setColor(0x33000000);
+        normal.setStroke(dp(1), 0x99FFFFFF);
+        GradientDrawable focused = new GradientDrawable();
+        focused.setCornerRadius(dp(40));
+        focused.setColor(Color.WHITE);
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_focused}, focused);
+        sld.addState(new int[]{}, normal);
+        b.setBackground(sld);
+        b.setTextColor(Color.WHITE);
+        b.setOnFocusChangeListener((v, has) -> {
+            ((TextView) v).setTextColor(has ? Color.BLACK : Color.WHITE);
+            v.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f).setDuration(120).start();
+        });
+        return b;
+    }
+
+    private View makeCard(final App a, final boolean inRow) {
+        final LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setClipChildren(false);
+        card.setTag(a.pkg);
+
+        final FrameLayout tile = new FrameLayout(this);
+        GradientDrawable tileBg = new GradientDrawable();
+        tileBg.setCornerRadius(dp(cfg.radio));
+        tileBg.setColor(0xFF262626);
+        tile.setBackground(tileBg);
+        tile.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+        tile.setClipToOutline(true);
+
+        ImageView iv = new ImageView(this);
+        if (a.banner != null) {
+            iv.setImageDrawable(a.banner);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            tile.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            iv.setImageDrawable(a.icon);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(iv, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+        }
+        card.addView(tile, new LinearLayout.LayoutParams(dp(cardW), dp(cardH)));
+
+        final TextView label = new TextView(this);
+        label.setText(a.label);
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(8), 0, dp(4));
+        label.setVisibility(inRow && !cfg.etiquetas ? View.INVISIBLE : View.VISIBLE);
+        card.addView(label, new LinearLayout.LayoutParams(dp(cardW), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final GradientDrawable ring = new GradientDrawable();
+        ring.setCornerRadius(dp(cfg.radio));
+        ring.setColor(Color.TRANSPARENT);
+        ring.setStroke(dp(3), cfg.borde);
+
+        card.setOnFocusChangeListener((v, has) -> {
+            tile.setForeground(has ? ring : null);
+            tile.setElevation(has ? dp(10) : 0);
+            if (inRow && !cfg.etiquetas) label.setVisibility(has ? View.VISIBLE : View.INVISIBLE);
+            v.animate().scaleX(has ? 1.12f : 1f).scaleY(has ? 1.12f : 1f).setDuration(150).start();
+        });
+        card.setOnClickListener(v -> launch(a.pkg));
+        card.setOnLongClickListener(v -> {
+            showOptions(a.pkg, inRow);
+            return true;
+        });
+        return card;
+    }
+
+    // ---------------------------------------------------------------- datos
+
+    private void reload() {
+        loadApps();
+        loadFavs();
+        renderRow();
+        renderGrid();
+    }
+
+    private void loadApps() {
+        apps.clear();
+        PackageManager pm = getPackageManager();
+        List<App> list = new ArrayList<>();
+        String[] cats = {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+        for (String cat : cats) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+            for (ResolveInfo ri : pm.queryIntentActivities(i, 0)) {
+                String p = ri.activityInfo.packageName;
+                if (p.equals(getPackageName())) continue;
+                boolean dup = false;
+                for (App x : list) if (x.pkg.equals(p)) { dup = true; break; }
+                if (dup) continue;
+                App a = new App();
+                a.pkg = p;
+                a.label = String.valueOf(ri.loadLabel(pm));
+                a.banner = ri.activityInfo.loadBanner(pm);
+                a.icon = ri.loadIcon(pm);
+                list.add(a);
+            }
+        }
+        Collections.sort(list, (x, y) -> x.label.toLowerCase(Locale.ROOT).compareTo(y.label.toLowerCase(Locale.ROOT)));
+        for (App a : list) apps.put(a.pkg, a);
+    }
+
+    private void loadFavs() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        favs.clear();
+        if (!sp.getBoolean(KEY_INIT, false)) {
+            for (String p : FAVS_INICIALES) if (apps.containsKey(p)) favs.add(p);
+            saveFavs();
+            sp.edit().putBoolean(KEY_INIT, true).apply();
+            return;
+        }
+        String s = sp.getString(KEY_FAVS, "");
+        if (!s.isEmpty()) favs.addAll(Arrays.asList(s.split(",")));
+    }
+
+    private void saveFavs() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_FAVS, TextUtils.join(",", favs)).apply();
+    }
+
+    private void renderRow() {
+        View focused = getCurrentFocus();
+        String focusedPkg = (focused != null && focused.getParent() == row) ? (String) focused.getTag() : null;
+
+        row.removeAllViews();
+        View toFocus = null;
+        for (String p : favs) {
+            App a = apps.get(p);
+            if (a == null) continue; // desinstalada: se oculta pero se recuerda
+            View c = makeCard(a, true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(dp(10), 0, dp(10), 0);
+            row.addView(c, lp);
+            if (p.equals(focusedPkg)) toFocus = c;
+        }
+        rowHint.setVisibility(row.getChildCount() == 0 ? View.VISIBLE : View.GONE);
+
+        if (appsPanel.getVisibility() != View.VISIBLE) {
+            if (toFocus == null && row.getChildCount() > 0
+                    && (focused == null || focused.getParent() == row)) toFocus = row.getChildAt(0);
+            if (toFocus != null) toFocus.requestFocus();
+            else if (row.getChildCount() == 0) topBar.requestFocus();
+        }
+    }
+
+    private void renderGrid() {
+        grid.removeAllViews();
+        for (App a : apps.values()) {
+            if (favs.contains(a.pkg)) continue;
+            View c = makeCard(a, false);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.setMargins(dp(16), dp(14), dp(16), dp(14));
+            grid.addView(c, lp);
+        }
+        if (grid.getChildCount() == 0) {
+            TextView t = new TextView(this);
+            t.setText(R.string.todas_en_fila);
+            t.setTextColor(0xCCFFFFFF);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            grid.addView(t);
+        }
+    }
+
+    // ---------------------------------------------------------------- acciones
+
+    private void showAppsPanel() {
+        appsPanel.setVisibility(View.VISIBLE);
+        topBar.setVisibility(View.INVISIBLE);
+        dockView.setVisibility(View.INVISIBLE);
+        appsPanel.setAlpha(0f);
+        appsPanel.animate().alpha(1f).setDuration(160).start();
+        if (grid.getChildCount() > 0) grid.getChildAt(0).requestFocus();
+    }
+
+    private void hideAppsPanel() {
+        if (appsPanel == null || appsPanel.getVisibility() != View.VISIBLE) return;
+        appsPanel.setVisibility(View.GONE);
+        topBar.setVisibility(View.VISIBLE);
+        dockView.setVisibility(View.VISIBLE);
+        btnApps.requestFocus();
+    }
+
+    private void showOptions(final String pkg, final boolean inRow) {
+        App a = apps.get(pkg);
+        if (a == null) return;
+        final List<String> opts = new ArrayList<>();
+        if (inRow) {
+            opts.add(getString(R.string.mover_izq));
+            opts.add(getString(R.string.mover_der));
+            opts.add(getString(R.string.quitar));
+        } else {
+            opts.add(getString(R.string.anadir));
+        }
+        opts.add(getString(R.string.info_app));
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(a.label)
+                .setItems(opts.toArray(new String[0]), (d, which) -> {
+                    String o = opts.get(which);
+                    int idx = favs.indexOf(pkg);
+                    if (o.equals(getString(R.string.mover_izq)) && idx > 0) {
+                        Collections.swap(favs, idx, idx - 1);
+                    } else if (o.equals(getString(R.string.mover_der)) && idx >= 0 && idx < favs.size() - 1) {
+                        Collections.swap(favs, idx, idx + 1);
+                    } else if (o.equals(getString(R.string.quitar))) {
+                        favs.remove(pkg);
+                    } else if (o.equals(getString(R.string.anadir))) {
+                        if (!favs.contains(pkg)) favs.add(pkg);
+                        Toast.makeText(this, getString(R.string.anadida, a.label), Toast.LENGTH_SHORT).show();
+                    } else if (o.equals(getString(R.string.info_app))) {
+                        safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + pkg)));
+                        return;
+                    }
+                    saveFavs();
+                    renderRow();
+                    renderGrid();
+                    if (inRow) focusRowPkg(pkg);
+                    else if (appsPanel.getVisibility() == View.VISIBLE && grid.getChildCount() > 0)
+                        grid.getChildAt(0).requestFocus();
+                })
+                .show();
+    }
+
+    private void focusRowPkg(String pkg) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View c = row.getChildAt(i);
+            if (pkg.equals(c.getTag())) { c.requestFocus(); return; }
+        }
+        if (row.getChildCount() > 0) row.getChildAt(0).requestFocus();
+        else topBar.requestFocus();
+    }
+
+    private void launch(String pkg) {
+        PackageManager pm = getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        if (i == null) {
+            Toast.makeText(this, R.string.no_abre_app, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        safeStart(i);
+    }
+
+    // ---------------------------------------------------------------- entradas de TV
+
+    private List<TvInputInfo> getTvInputs() {
+        List<TvInputInfo> out = new ArrayList<>();
+        try {
+            TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+            if (tim == null) return out;
+            for (TvInputInfo i : tim.getTvInputList()) {
+                if (i.isHidden(this)) continue;
+                // Solo entradas reales: HDMI/AV (passthrough) o sintonizador del sistema (TDT).
+                // Así se descartan "entradas" virtuales de apps como Google Play Películas.
+                if (!i.isPassthroughInput()) {
+                    String pkg = i.getServiceInfo().packageName;
+                    boolean system = (i.getServiceInfo().applicationInfo.flags
+                            & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    if (i.getType() != TvInputInfo.TYPE_TUNER || !system || pkg.startsWith("com.google.")) continue;
+                }
+                if (i.getParentId() != null && i.getType() == TvInputInfo.TYPE_HDMI && i.isPassthroughInput()
+                        && hasInput(tim, i.getParentId())) {
+                    // dispositivos HDMI-CEC hijos: se muestran junto a su HDMI padre, se omiten
+                    continue;
+                }
+                out.add(i);
+            }
+            Collections.sort(out, (a, b) -> {
+                int ta = order(a), tb = order(b);
+                if (ta != tb) return ta - tb;
+                return inputName(a).compareToIgnoreCase(inputName(b));
+            });
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private boolean hasInput(TvInputManager tim, String id) {
+        for (TvInputInfo i : tim.getTvInputList()) if (i.getId().equals(id)) return true;
+        return false;
+    }
+
+    private int order(TvInputInfo i) {
+        switch (i.getType()) {
+            case TvInputInfo.TYPE_TUNER: return 0;
+            case TvInputInfo.TYPE_HDMI: return 1;
+            default: return 2;
+        }
+    }
+
+    private String inputName(TvInputInfo i) {
+        CharSequence c = null;
+        try { c = i.loadCustomLabel(this); } catch (Exception ignored) { }
+        if (c == null || c.length() == 0) c = i.loadLabel(this);
+        return c == null ? i.getId() : c.toString();
+    }
+
+    private void showInputs() {
+        final List<TvInputInfo> inputs = getTvInputs();
+        if (inputs.isEmpty()) {
+            Toast.makeText(this, R.string.entradas_cargando, Toast.LENGTH_SHORT).show();
+            openTvApp();
+            return;
+        }
+        TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+        String[] names = new String[inputs.size()];
+        for (int k = 0; k < inputs.size(); k++) {
+            TvInputInfo i = inputs.get(k);
+            String n = inputName(i);
+            if (i.getType() == TvInputInfo.TYPE_TUNER && !n.toLowerCase(Locale.ROOT).contains("tdt")
+                    && !n.toLowerCase(Locale.ROOT).contains("tv")) n = "TV · " + n;
+            if (Build.VERSION.SDK_INT >= 24 && tim != null && i.isPassthroughInput()) {
+                try {
+                    if (tim.getInputState(i.getId()) == TvInputManager.INPUT_STATE_DISCONNECTED)
+                        n += "   " + getString(R.string.sin_conectar);
+                } catch (Exception ignored) { }
+            }
+            names[k] = n;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.entrada)
+                .setItems(names, (d, which) -> switchInput(inputs.get(which)))
+                .show();
+    }
+
+    private void switchInput(TvInputInfo i) {
+        Uri uri = i.isPassthroughInput()
+                ? TvContract.buildChannelUriForPassthroughInput(i.getId())
+                : TvContract.buildChannelsUriForInput(i.getId());
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+            return;
+        } catch (Exception ignored) { }
+        openTvApp();
+    }
+
+    private void openTvApp() {
+        for (String p : new String[]{"com.mediatek.wwtv.tvcenter", "com.xiaomi.mitv.tvplayer", "com.mitv.tvplayer",
+                "com.google.android.tv", "com.droidlogic.tvsource", "com.mediatek.wwtv.tvcenter"}) {
+            Intent li = getPackageManager().getLeanbackLaunchIntentForPackage(p);
+            if (li == null) li = getPackageManager().getLaunchIntentForPackage(p);
+            if (li != null) { li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); safeStart(li); return; }
+        }
+        Toast.makeText(this, R.string.no_abre_tv, Toast.LENGTH_SHORT).show();
+    }
+
+    private void safeStart(Intent i) {
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.no_abre, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static int mezclaNegro(int c) {
+        return Color.rgb(Color.red(c) * 3 / 10, Color.green(c) * 3 / 10, Color.blue(c) * 3 / 10);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}
