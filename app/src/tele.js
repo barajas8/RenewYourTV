@@ -6,8 +6,10 @@ const { adb, shell, comillas } = require('./adb');
 const C = require('./catalogo');
 const datos = require('./datos');
 const { L } = require('./idioma');
+const { anterior } = require('./novedad');
 
 const LANZADOR = 'app.renewyourtv.launcher';
+const VERSION_LANZADOR = '2.5'; // la de recursos/RenewYourTVLauncher.apk; una prueba comprueba que coinciden
 const INICIO = `${LANZADOR}/.MainActivity`;
 const GUARDIA = `${LANZADOR}/${LANZADOR}.HomeGuard`;
 
@@ -94,6 +96,7 @@ async function info(s) {
     disco: leerDf(t.df), memoria: leerMemoria(t.mem), encendida: !/Asleep|Dozing/.test(t.pantalla || ''),
     horas: Math.floor((parseFloat(t.uptime) || 0) / 3600),
     lanzador: { version: ((t.rojo || '').match(/versionName=(\S+)/) || [])[1] || null, inicio, guardia, activo: inicio === LANZADOR || (amazon && guardia) },
+    lanzadorAlDia: !!t.rojo && !anterior((t.rojo.match(/versionName=(\S+)/) || [])[1], VERSION_LANZADOR),
   };
 }
 
@@ -385,7 +388,7 @@ async function renombrar(s, n) {
 }
 
 module.exports = {
-  LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
+  LANZADOR, VERSION_LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
   conectar, estado, info, apps, desactivar, activar, desinstalar, abrir, cerrar, instalar, analizar, limpiar, ponerLanzador, quitarLanzador,
   leerConfig, guardarConfig, ponerFavoritas, ponerAppTv, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
   _: { secciones, leerDf, leerMemoria, leerPaquetes, leerTamanos, leerRespuesta, leerArchivos, textoParaInput, rutaValida },

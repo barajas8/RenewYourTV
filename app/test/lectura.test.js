@@ -65,3 +65,17 @@ test('todas las traducciones están completas', () => {
     for (const t of textos()) { a.ok(d[t], `${l}: falta «${t}»`); a.equal(huecos(d[t]), huecos(t), t); }
   }
 });
+test('versiones: comparar y avisar solo si hay instalador', () => {
+  const N = require('../src/novedad');
+  for (const [x, y, r] of [['2.5', '2.6', true], ['2.9', '2.10', true], ['2.10', '2.9', false], ['1.3.0', 'v1.3', false], [undefined, '1.0', true]]) a.equal(N.anterior(x, y), r, `${x} ${y}`);
+  const r = { tag_name: 'v1.4.0', assets: [{ name: 'RenewYourTV-1.4.0-instalador.exe' }] };
+  a.deepEqual(N.elegir(r, '1.3.0', 'win32'), { version: '1.4.0' }); a.equal(N.elegir(r, '1.3.0', 'darwin'), null); a.equal(N.elegir(r, '1.4.0', 'win32'), null);
+  a.equal(N.elegir({ ...r, prerelease: true }, '1.3.0', 'win32'), null); a.equal(N.elegir({ message: 'Not Found' }, '1.3.0', 'win32'), null);
+});
+test('la versión del lanzador coincide con el código y con el APK incluido', () => {
+  const fs = require('fs'), path = require('path');
+  const v = require('../src/tele').VERSION_LANZADOR;
+  a.equal(fs.readFileSync(path.join(__dirname, '../../lanzador/app/build.gradle'), 'utf8').match(/versionName '([^']+)'/)[1], v);
+  const z = require('fflate').unzipSync(fs.readFileSync(path.join(__dirname, '../recursos/RenewYourTVLauncher.apk')), { filter: (f) => f.name === 'AndroidManifest.xml' });
+  const m = Buffer.from(z['AndroidManifest.xml']); a.ok(m.includes(Buffer.from(v, 'utf16le')) || m.includes(Buffer.from(v)));
+});

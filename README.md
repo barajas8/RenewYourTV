@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y Google TV de tu red. Sin root, sin cuentas y sin anuncios: todo ocurre entre tu PC y tus teles.
+Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y Google TV de tu red. Sin root, sin cuentas y sin anuncios: todo ocurre entre tu PC y tus teles. Al abrirse, solo consulta en GitHub si hay una versión nueva.
 
 ![Mis teles](docs/teles.png)
 
@@ -72,7 +72,7 @@ npm run dist     # crea los instaladores en app/dist
 ```
 
 - `app/`: programa de escritorio (Electron).
-- `lanzador/`: RenewYourTV Launcher para Android 5.1 o superior. Con el SDK de Android: `./gradlew :app:assembleRelease`, y copia el APK a `app/recursos/RenewYourTVLauncher.apk`.
+- `lanzador/`: RenewYourTV Launcher para Android 5.1 o superior. Con el SDK de Android: `./gradlew :app:assembleRelease`, copia el APK a `app/recursos/RenewYourTVLauncher.apk` y pon su versión en `VERSION_LANZADOR` (`app/src/tele.js`).
 - **Publicar una versión:** cambia `version` en `app/package.json` y sube una etiqueta `v1.2.3`; GitHub crea los instaladores.
 - **Traducir:** copia `app/idiomas/en.json` con el código de tu idioma (`fr.json`, `pt.json`…) y traduce los valores. Aparecerá solo en la app, y `npm test` avisa si falta algo.
 - **Apps prescindibles:** están en `app/src/catalogo.js`. Marca como `segura` solo lo comprobado en una tele real; ante la duda, `opcional`.

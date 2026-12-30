@@ -25,6 +25,10 @@ test('info y estados', async () => {
   a.equal(await T.conectar('10.0.0.13:5555'), 'sin-autorizar');
   a.equal(await T.conectar('10.0.0.99:5555'), 'desconectada');
 });
+test('detecta un lanzador antiguo aunque ya sea el inicio', async () => {
+  for (const [v, r] of [['2.4', false], [T.VERSION_LANZADOR, true], ['2.99', true]]) { cambia((e) => { e[X].apps['app.renewyourtv.launcher'].v = v; }); a.equal((await T.info(X)).lanzadorAlDia, r, v); }
+  a.equal((await T.info(M)).lanzadorAlDia, false);
+});
 test('desactivar se anota y se puede deshacer', async () => {
   await T.desactivar(X, 'XIAOMI1', 'com.miui.tv.analytics');
   a.ok(leer()[X].apps['com.miui.tv.analytics'].des); a.ok(datos.todo.desactivadas.XIAOMI1['com.miui.tv.analytics']);

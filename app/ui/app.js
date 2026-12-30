@@ -233,7 +233,6 @@ const paginas = {
   // ================================================================ Personalizar
   async personalizar(vigente) {
     const sel = elegidas();
-    const alDia = (t) => { const [x, y] = (t.lanzador.version || '0').split('.').map(Number); return x > 2 || (x === 2 && y >= 5); }; // 2.5: app del botón Entrada
     const nuevas = sel.filter((t) => t.lanzador.version && parseFloat(t.lanzador.version) >= 2);
     if (!E.cfg) {
       main.replaceChildren(cab('Personalizar', 'Leyendo el lanzador…'));
@@ -273,9 +272,9 @@ const paginas = {
     const si = (n, x) => op(n, casilla(k[x], (v) => { k[x] = v; cambia(); }, n), true);
     const bot = (t) => h('button', { class: 'tema', onclick: () => { Object.assign(k, t.k); c.tocado = true; pintar(); } }, h('i', { style: { background: `linear-gradient(135deg, ${t.k.c1}, ${t.k.c2}, ${t.k.c3})` } }), t.n);
     const aplicar = (e) => ocupado(e.target, async () => { const r = await enTodas(nuevas, (t) => llamar('guardarConfig', t.serie, { config: k, favoritas: c.favs }, !!(k.fondo && c.fondoNuevo)), 'Aplicado'); if (r.length === nuevas.length) c.tocado = false; });
-    const poner1 = (e) => ocupado(e.target, async () => { await enTodas(sel.filter((t) => !(alDia(t) && t.lanzador.activo)), (t) => llamar('ponerLanzador', t.serie), 'RenewYourTV Launcher listo'); await refrescar(sel); E.cfg = null; if (E.pag === 'personalizar') pintar(); });
+    const poner1 = (e) => ocupado(e.target, async () => { await enTodas(sel.filter((t) => !(t.lanzadorAlDia && t.lanzador.activo)), (t) => llamar('ponerLanzador', t.serie), 'RenewYourTV Launcher listo'); await refrescar(sel); E.cfg = null; if (E.pag === 'personalizar') pintar(); });
     const quitar = async (e) => { const b = e.target; const con = sel.filter((t) => t.lanzador.version); if (await confirmar('¿Quitar el RenewYourTV Launcher?', L('Volverá la pantalla de inicio original en: {0}. Se perderá su configuración.', con.map(nombreT).join(', ')), 'Quitar')) ocupado(b, async () => { await enTodas(con, (t) => llamar('quitarLanzador', t.serie), 'Inicio original restaurado'); await refrescar(con); E.cfg = null; if (E.pag === 'personalizar') pintar(); }); };
-    const faltan = sel.filter((t) => !(alDia(t) && t.lanzador.activo));
+    const faltan = sel.filter((t) => !(t.lanzadorAlDia && t.lanzador.activo));
     main.replaceChildren(cab('Personalizar', 'Así se verá la pantalla de inicio de tus teles',
       sel.some((t) => t.lanzador.version) && h('button', { class: 'b', onclick: quitar }, 'Quitar lanzador'),
       h('button', { class: 'b pri', disabled: !nuevas.length, onclick: aplicar }, nuevas.length > 1 ? L('Aplicar a {0} teles', nuevas.length) : 'Aplicar')),
@@ -383,4 +382,6 @@ addEventListener('drop', (e) => {
   $('#pie').replaceChildren(h('select', { 'aria-label': 'Idioma', onchange: async (e) => { await llamar('cambiarIdioma', e.target.value); location.reload(); } },
     i.disponibles.map((l) => { const n = new Intl.DisplayNames([l], { type: 'language' }).of(l); return h('option', { value: l, selected: l === IDI }, n[0].toUpperCase() + n.slice(1)); })), h('span', { class: 'tenue peq' }, `v${i.version}`));
   chips(); pintar(); buscar();
+  const n = await llamar('novedad').catch(() => null);
+  if (n) $('#pie').before(h('button', { id: 'nueva', class: 'b', onclick: () => llamar('abrirNovedad') }, L('Descargar la versión {0}', n.version)));
 })();

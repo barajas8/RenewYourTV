@@ -498,5 +498,6 @@
  "Las teles no cambian. Podrás volver a añadir el archivo.": "Your TVs won’t change. You can add the file again later.",
  "Quitar de la lista": "Remove from list",
  "Añade un archivo .rytv o arrástralo aquí. Contiene la app y lo que necesita para funcionar.": "Add a .rytv file or drag it here. It contains the app and everything it needs to work.",
- "Volver a instalar": "Reinstall"
+ "Volver a instalar": "Reinstall",
+ "Descargar la versión {0}": "Download version {0}"
 }

@@ -7,6 +7,7 @@ button { cursor:pointer; }
 h1 { font-size:26px; font-weight:600; margin:0 0 4px; } h2 { font-size:16px; font-weight:600; margin:0 0 10px; }
 p { margin:0 0 12px; } .tenue { color:var(--tenue); } .peq { font-size:12.5px; }
 aside { width:216px; flex:none; padding:20px 12px; background:#0000004d; display:flex; flex-direction:column; overflow:auto; }
+#nueva { margin-top:auto; border-color:var(--rojo2); } #nueva + #pie { margin-top:0; }
 #pie { margin-top:auto; padding:16px 8px 0; display:flex; justify-content:space-between; align-items:center; gap:8px; } #pie select { padding:5px 8px; }
 .marca { display:flex; align-items:center; gap:10px; font-size:18px; padding:0 8px 20px; } .marca img { width:34px; border-radius:8px; }
 nav { display:grid; gap:4px; }

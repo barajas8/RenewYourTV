@@ -5,6 +5,7 @@ const path = require('path');
 const red = require('../src/red');
 module.exports = (v, app) => {
   red.escanear = async () => ({ conAdb: ['10.0.0.11', '10.0.0.12', '10.0.0.10', '10.0.0.13'], sinAdb: ['10.0.0.14'] });
+  require('../src/novedad').consultar = async () => ({ version: '9.9' });
   const sal = process.env.RENEWYOURTV_PRUEBA;
   const errores = [];
   v.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') errores.push(e.message); });
@@ -17,7 +18,7 @@ module.exports = (v, app) => {
     let c = 0;
     try {
       v.showInactive();
-      await espera("document.querySelectorAll('.t').length===5", 'teles'); await foto('1-teles');
+      await espera("document.querySelectorAll('.t').length===5", 'teles'); await espera("document.querySelector('#nueva')", 'aviso de versión'); await foto('0-novedad'); await js("document.querySelector('#nueva').remove()"); await foto('1-teles');
       const { L } = require('../src/idioma');
       const hayTexto = (sel, t) => `[...document.querySelectorAll('${sel}')].some(b=>b.textContent.includes(${JSON.stringify(t)}))`;
       const acepta = () => js("document.querySelector('dialog .pri').click()");

@@ -8,6 +8,7 @@ const T = require('./src/tele');
 const C = require('./src/catalogo');
 const X = require('./src/extras');
 const P = require('./src/paquetes');
+const N = require('./src/novedad');
 const idioma = require('./src/idioma');
 const { L } = idioma;
 const { adb } = require('./src/adb');
@@ -162,6 +163,9 @@ const api = {
     return { ...p, nombres: p.desactivadas.map(C.nombre) };
   },
   aplicarPerfil: async (s, p) => X.aplicarPerfil(s, await idDe(s), p),
+
+  novedad: () => N.consultar(app.getVersion()),
+  abrirNovedad: () => sistema.openExternal(N.PAGINA),
 
   implementaciones: () => P.todos(),
   async anadirImplementacion(archivo) {

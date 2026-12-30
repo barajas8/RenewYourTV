@@ -2,7 +2,7 @@
 
 [Español](README.md)
 
-Desktop app to **clean, customize and control** every Android TV and Google TV on your network. No root, no accounts, no ads: everything stays between your PC and your TVs.
+Desktop app to **clean, customize and control** every Android TV and Google TV on your network. No root, no accounts, no ads: everything stays between your PC and your TVs. On startup it only checks GitHub for a new version.
 
 ![My TVs](docs/tvs-en.png)
 
