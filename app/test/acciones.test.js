@@ -97,7 +97,7 @@ test('apps: paquete dividido, copia y datos', async () => {
 });
 test('memoria y enlaces', async () => {
   const m = await Ex.memoria(X);
-  a.equal(m.carga, 40); a.equal(m.procesos.find((p) => p.pkg === 'com.stremio.one').bytes, 200500 * 1024); a.equal(m.procesos.length, 3);
+  a.equal(m.carga, 38); a.equal(m.procesos.find((p) => p.pkg === 'com.stremio.one').bytes, 200500 * 1024); a.equal(m.procesos.length, 3);
   await Ex.abrirEnlace(X, 'https://ejemplo.org/a?b=1&c=2');
   for (const u of ['https://noexiste.org', 'file:///data', 'hola']) await a.rejects(Ex.abrirEnlace(X, u));
 });

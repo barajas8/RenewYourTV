@@ -79,3 +79,7 @@ test('la versión del lanzador coincide con el código y con el APK incluido', (
   const z = require('fflate').unzipSync(fs.readFileSync(path.join(__dirname, '../recursos/RenewYourTVLauncher.apk')), { filter: (f) => f.name === 'AndroidManifest.xml' });
   const m = Buffer.from(z['AndroidManifest.xml']); a.ok(m.includes(Buffer.from(v, 'utf16le')) || m.includes(Buffer.from(v)));
 });
+test('uso del procesador entre dos lecturas', () => {
+  const { usoCpu } = require('../src/extras')._;
+  a.equal(usoCpu('cpu  0 0 0 0 0 0 0 0', 'cpu  30 5 5 50 10 0 0 0'), 40); a.equal(usoCpu('', ''), null); a.equal(usoCpu('cpu  1 1 1 1 1', 'cpu  1 1 1 1 1'), null);
+});

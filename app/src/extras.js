@@ -117,9 +117,16 @@ function leerProcesos(txt) {
   }
   return [...suma].map(([pkg, bytes]) => ({ pkg, bytes, nombre: C.nombre(pkg), app: C.PAQUETE.test(pkg) && pkg.includes('.'), protegida: C.protegida(pkg) })).sort((a, b) => b.bytes - a.bytes);
 }
+/** Uso real entre dos lecturas de /proc/stat. La carga media (loadavg) no sirve: en muchas teles cuenta tareas dormidas del chip. */
+function usoCpu(a, b) {
+  const n = (t) => (/^cpu\s+(.+)$/m.exec(t || '')?.[1] || '').trim().split(/\s+/).slice(0, 8).map(Number);
+  const x = n(a), y = n(b), d = y.map((v, i) => v - x[i]), total = d.reduce((t, v) => t + v, 0);
+  if (x.length < 5 || y.length < 5 || !(total > 0)) return null;
+  return Math.max(0, Math.min(100, Math.round(100 * (1 - (d[3] + d[4]) / total))));
+}
 async function memoria(s) {
-  const t = T.secciones(await shell(s, 'echo @@l; cat /proc/loadavg; echo @@n; grep -c ^processor /proc/cpuinfo; echo @@mem; cat /proc/meminfo; echo @@p; dumpsys meminfo', { timeout: 60000 }));
-  return { carga: Math.min(100, Math.round(100 * (parseFloat(t.l) || 0) / (Number(t.n) || 4))), memoria: T._.leerMemoria(t.mem), procesos: leerProcesos(t.p || '').slice(0, 25) };
+  const t = T.secciones(await shell(s, 'echo @@a; head -n 1 /proc/stat; sleep 1; echo @@b; head -n 1 /proc/stat; echo @@mem; cat /proc/meminfo; echo @@p; dumpsys meminfo', { timeout: 60000 }));
+  return { carga: usoCpu(t.a, t.b), memoria: T._.leerMemoria(t.mem), procesos: leerProcesos(t.p || '').slice(0, 25) };
 }
 async function cerrarTodo(s) { await shell(s, 'am kill-all'); return true; }
 
@@ -189,4 +196,4 @@ async function aplicarPerfil(s, id, perfil) {
   return r;
 }
 
-module.exports = { carpeta, unidades, subir, bajar, borrar, crearCarpeta, instalarPaquete, copiarApk, borrarDatos, memoria, cerrarTodo, abrirEnlace, grabar, consola, normalizar, crearPerfil, validarPerfil, aplicarPerfil, _: { leerCarpeta, elegirTrozos, leerProcesos } };
+module.exports = { carpeta, unidades, subir, bajar, borrar, crearCarpeta, instalarPaquete, copiarApk, borrarDatos, memoria, cerrarTodo, abrirEnlace, grabar, consola, normalizar, crearPerfil, validarPerfil, aplicarPerfil, _: { leerCarpeta, elegirTrozos, leerProcesos, usoCpu } };

@@ -22,7 +22,7 @@ const paginasExtra = {
     if (!vigente()) return;
     main.replaceChildren(cab('Rendimiento', 'Qué está usando la memoria de cada tele', h('button', { class: 'b', onclick: pintar }, 'Actualizar'),
       h('button', { class: 'b pri', onclick: (e) => ocupado(e.target, async () => { await enTodas(sel, (t) => llamar('cerrarTodo', t.serie), 'Memoria liberada'); if (vigente()) pintar(); }) }, 'Liberar memoria')),
-    ...r.map(({ t, v }) => h('div', { class: 't sep' }, h('div', { class: 'cabt' }, h('b', {}, nombreT(t)), h('span', { class: 'tenue' }, L('Carga del procesador: {0} %', v.carga))), barra('Memoria', v.memoria),
+    ...r.map(({ t, v }) => h('div', { class: 't sep' }, h('div', { class: 'cabt' }, h('b', {}, nombreT(t)), v.carga !== null && h('span', { class: 'tenue' }, L('Carga del procesador: {0} %', v.carga))), barra('Memoria', v.memoria),
       h('div', { class: 'lista' }, v.procesos.length ? v.procesos.slice(0, 15).map((p) => h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, p.nombre), h('div', { class: 'tenue peq' }, p.pkg)), h('span', {}, tam(p.bytes)),
         p.app && !p.protegida && h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { await enTodas([t], (x) => llamar('cerrar', x.serie, p.pkg), 'Cerrada'); if (vigente()) pintar(); }) }, 'Cerrar'))) : h('p', { class: 'tenue' }, 'Esta tele no informa de los procesos.')))));
   },

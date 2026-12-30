@@ -63,8 +63,7 @@ function sh(c) {
   if (/^sm list-volumes/.test(c)) return 'public:8,1 mounted 1A2B-3C4D';
   if ((m = c.match(/^rm -r '(.+)'/))) { delete t.archivos[sinComillas(m[1])]; return ''; }
   if ((m = c.match(/^\[ -e '(.+)' \] && echo si/))) return sinComillas(m[1]) in t.archivos ? 'si' : '';
-  if (/loadavg/.test(c)) return '1.60 1.20 1.00 2/900 1234';
-  if (/^grep -c/.test(c)) return '4';
+  if (/^head .*proc.stat/.test(c)) return (t.cpu = !t.cpu) ? 'cpu  1000 0 1000 8000 0 0 0 0 0 0' : 'cpu  1100 0 1050 8230 20 0 0 0 0 0';
   if (/^dumpsys meminfo/.test(c)) return 'Total RSS by process:\n    250,000K: system (pid 1)\n    180,500K: com.stremio.one (pid 20 / activities)\n     20,000K: com.stremio.one:web (pid 21)\n     90,000K: com.android.systemui (pid 3)\n\nTotal RSS by OOM adjustment:\n    9K: Native';
   if ((m = c.match(/^pm path (\S+)/))) return t.apps[m[1]] ? `package:/data/app/${m[1]}/base.apk` : '';
   if (/^pm clear (\S+)/.test(c)) return 'Success';

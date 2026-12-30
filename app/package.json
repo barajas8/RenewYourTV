@@ -1,7 +1,7 @@
 {
   "name": "renewyourtv",
   "productName": "RenewYourTV",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Limpia, personaliza y controla las Android TV y Google TV de tu red",
   "main": "main.js",
   "private": true,
