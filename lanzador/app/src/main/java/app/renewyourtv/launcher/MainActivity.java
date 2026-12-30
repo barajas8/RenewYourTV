@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private static final String PREFS = "lanzador";
     private static final String KEY_FAVS = "favoritas";
     private static final String KEY_INIT = "iniciado";
+    // App elegida desde el PC para ver la tele y las entradas, y extra con el que recibe la entrada.
+    static final String KEY_APP_TV = "app_tv", KEY_APP_TV_EXTRA = "app_tv_extra";
 
     // Apps que se añaden a la fila la primera vez, solo si están instaladas.
     private static final String[] FAVS_INICIALES = {
@@ -740,7 +742,24 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** App de TV elegida, o null si no hay o ya no está instalada. */
+    private Intent appTv() {
+        String p = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_APP_TV, "");
+        if (p.isEmpty()) return null;
+        Intent t = getPackageManager().getLeanbackLaunchIntentForPackage(p);
+        if (t == null) t = getPackageManager().getLaunchIntentForPackage(p);
+        return t == null ? null : t.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
     private void switchInput(TvInputInfo i) {
+        Intent propia = appTv();
+        String extra = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_APP_TV_EXTRA, "");
+        if (propia != null && !extra.isEmpty()) {
+            try {
+                startActivity(propia.putExtra(extra, i.getId()));
+                return;
+            } catch (Exception ignored) { }
+        }
         Uri uri = i.isPassthroughInput()
                 ? TvContract.buildChannelUriForPassthroughInput(i.getId())
                 : TvContract.buildChannelsUriForInput(i.getId());
@@ -754,6 +773,8 @@ public class MainActivity extends Activity {
     }
 
     private void openTvApp() {
+        Intent propia = appTv();
+        if (propia != null) { safeStart(propia); return; }
         for (String p : new String[]{"com.mediatek.wwtv.tvcenter", "com.xiaomi.mitv.tvplayer", "com.mitv.tvplayer",
                 "com.google.android.tv", "com.droidlogic.tvsource", "com.mediatek.wwtv.tvcenter"}) {
             Intent li = getPackageManager().getLeanbackLaunchIntentForPackage(p);

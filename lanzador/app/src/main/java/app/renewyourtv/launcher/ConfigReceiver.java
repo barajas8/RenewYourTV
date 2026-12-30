@@ -49,6 +49,12 @@ public class ConfigReceiver extends BroadcastReceiver {
                     guardar(c, sp, d);
                     MainActivity.recargar();
                     break;
+                case "apptv": // app que abre el botón Entrada; vacío = la de la tele
+                    String p = d.optString("pkg"), x = d.optString("extra");
+                    if (!p.matches("[\\w.]*") || !x.matches("[\\w.]{0,60}")) throw new IllegalArgumentException("app de TV");
+                    sp.edit().putString(MainActivity.KEY_APP_TV, p).putString(MainActivity.KEY_APP_TV_EXTRA, x).commit();
+                    MainActivity.recargar();
+                    break;
                 case "apps":
                     out.put("apps", apps(c));
                     break;
@@ -60,6 +66,8 @@ public class ConfigReceiver extends BroadcastReceiver {
             }
             if (orden.equals("leer") || orden.equals("guardar")) {
                 out.put("config", new JSONObject(sp.getString(Config.KEY, "{}")));
+                out.put("appTv", new JSONObject().put("pkg", sp.getString(MainActivity.KEY_APP_TV, ""))
+                        .put("extra", sp.getString(MainActivity.KEY_APP_TV_EXTRA, "")));
                 out.put("favoritas", new JSONArray(lista(sp.getString("favoritas", ""))));
             }
             out.put("ok", true);

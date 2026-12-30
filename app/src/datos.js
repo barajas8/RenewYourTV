@@ -5,7 +5,7 @@ const path = require('path');
 
 let archivo = null;
 let d = null;
-const vacio = () => ({ rangos: [], teles: {}, desactivadas: {}, temas: [], idioma: '' });
+const vacio = () => ({ rangos: [], teles: {}, desactivadas: {}, temas: [], implementaciones: {}, idioma: '' });
 
 function abrir(carpeta) {
   fs.mkdirSync(carpeta, { recursive: true });

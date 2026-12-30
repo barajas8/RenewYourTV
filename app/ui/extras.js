@@ -74,6 +74,43 @@ const paginasExtra = {
         h('button', { class: 'b pri', disabled: !otras.length, onclick: async (e) => { const b = e.target; const p = await ocupado(b, () => llamar('crearPerfil', t.serie, nombreT(t))); if (p) aplicar(b, p, otras); } }, 'Copiar'))));
   },
 
+  // ================================================================ Implementaciones
+  async implementaciones(vigente) {
+    const sel = elegidas();
+    main.replaceChildren(cab('Implementaciones', 'Leyendo…'));
+    let l = [];
+    try { l = await llamar('implementaciones'); } catch (e) { aviso(e.message, true); }
+    const est = l.length ? await enTodas(sel, (t) => llamar('estadoImplementaciones', t.serie)) : [];
+    if (!vigente()) return;
+    const anadir = async (f) => { const p = await llamar('anadirImplementacion', f); if (p) { aviso(L('Añadida: {0}', p.nombre)); if (vigente()) pintar(); } };
+    E.soltar = (a) => ocupado(null, async () => { for (const f of a) await anadir(f); });
+    const donde = (ts) => ts.map(nombreT).join(', ');
+    const poner = async (b, p) => {
+      if (!await confirmar(L('¿Instalar {0}?', p.nombre), [h('p', {}, L('En {0}:', donde(sel))), h('ul', {}, p.resumen.map((x) => h('li', {}, x))), h('p', {}, 'Instala solo archivos de personas en las que confíes.')], 'Instalar')) return;
+      await ocupado(b, async () => {
+        for (const { t, v } of await enTodas(sel, (x) => llamar('ponerImplementacion', x.serie, p.id))) {
+          if (!v.errores.length) aviso(L('{0} lista en {1}', p.nombre, nombreT(t)));
+          v.errores.forEach((e) => aviso(`${nombreT(t)}: ${e}`, true)); v.avisos.forEach((e) => aviso(`${nombreT(t)}: ${e}`, true));
+        }
+        E.apps = E.cfg = null; if (vigente()) pintar();
+      });
+    };
+    const quitar = async (b, p, ts) => {
+      if (!await confirmar(L('¿Quitar {0}?', p.nombre), L('Se desinstalará y se reactivará lo que desactivó, en: {0}. Se pierden sus ajustes.', donde(ts)), 'Quitar')) return;
+      await ocupado(b, async () => { await enTodas(ts, (t) => llamar('quitarImplementacion', t.serie, p.id), L('Quitada: {0}', p.nombre)); E.apps = E.cfg = null; if (vigente()) pintar(); });
+    };
+    main.replaceChildren(cab('Implementaciones', 'Tus propias apps, instaladas y configuradas con un solo archivo', h('button', { class: 'b pri', onclick: (e) => ocupado(e.target, () => anadir()) }, 'Añadir archivo')),
+      l.length ? h('div', { class: 'rej' }, l.map((p) => {
+        const con = est.filter((x) => x.v[p.id]);
+        return h('div', { class: 't impl' }, h('div', { class: 'cabt' }, h('div', { class: 'fila' }, p.icono && h('img', { src: p.icono, alt: '' }), h('div', {}, h('b', {}, p.nombre), h('div', { class: 'tenue peq' }, p.version)))),
+          p.descripcion && h('p', { class: 'tenue' }, p.descripcion),
+          est.map((x) => h('div', { class: 'dato' }, h('span', { class: 'tenue' }, nombreT(x.t)), h('span', {}, x.v[p.id] || 'sin instalar'))),
+          h('div', { class: 'fila', style: { marginTop: '14px' } }, h('button', { class: 'b pri', disabled: !sel.length, onclick: (e) => poner(e.target, p) }, con.length && con.length === sel.length ? 'Volver a instalar' : 'Instalar'),
+            con.length > 0 && h('button', { class: 'b', onclick: (e) => quitar(e.target, p, con.map((x) => x.t)) }, 'Quitar de la tele'),
+            h('button', { class: 'b', onclick: async () => { if (await confirmar(L('¿Quitar {0} de la lista?', p.nombre), 'Las teles no cambian. Podrás volver a añadir el archivo.', 'Quitar')) { await llamar('olvidarImplementacion', p.id); pintar(); } } }, 'Quitar de la lista')));
+      })) : vacio('Añade un archivo .rytv o arrástralo aquí. Contiene la app y lo que necesita para funcionar.'));
+  },
+
   // ================================================================ Consola
   consola() {
     const sel = elegidas();

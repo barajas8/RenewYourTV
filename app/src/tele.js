@@ -121,9 +121,9 @@ async function apps(s) {
   return [...leerPaquetes(t.ter).map(crea(false)), ...leerPaquetes(t.sis).map(crea(true))];
 }
 
-async function desactivar(s, id, pkg) {
+async function desactivar(s, id, pkg, { tv = false } = {}) {
   exigirPaquete(pkg);
-  if (C.protegida(pkg)) throw new Error(L('{0} es necesaria para que la tele funcione', C.nombre(pkg)));
+  if (C.protegida(pkg) && !(tv && C.APPS_TV.includes(pkg))) throw new Error(L('{0} es necesaria para que la tele funcione', C.nombre(pkg)));
   const casa = ultimaLinea(await shell(s, HOME));
   // Android 5 y 6 no dicen cuál es el inicio: ante la duda, no se toca ningún lanzador.
   if (!casa.includes('/') && /launcher|home/i.test(pkg)) throw new Error(L('{0} podría ser la pantalla de inicio: no se desactiva', C.nombre(pkg)));
@@ -303,6 +303,13 @@ async function quitarLanzador(s, id) {
 
 const leerConfig = (s) => ordenLanzador(s, 'leer');
 
+const ponerFavoritas = (s, favoritas) => ordenLanzador(s, 'guardar', { favoritas });
+/** App que abre el botón Entrada; «extra» es el dato con el que recibe la entrada elegida. */
+async function ponerAppTv(s, { pkg, extra }) {
+  if (((await ordenLanzador(s, 'leer')).appTv === undefined)) throw new Error(L('actualiza antes el RenewYourTV Launcher desde «Personalizar»'));
+  return ordenLanzador(s, 'apptv', { pkg, extra });
+}
+
 async function guardarConfig(s, { config, favoritas }, fondoJpg) {
   const d = { config, favoritas };
   const remoto = '/data/local/tmp/renewyourtv_fondo.jpg';
@@ -380,6 +387,6 @@ async function renombrar(s, n) {
 module.exports = {
   LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
   conectar, estado, info, apps, desactivar, activar, desinstalar, abrir, cerrar, instalar, analizar, limpiar, ponerLanzador, quitarLanzador,
-  leerConfig, guardarConfig, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
+  leerConfig, guardarConfig, ponerFavoritas, ponerAppTv, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
   _: { secciones, leerDf, leerMemoria, leerPaquetes, leerTamanos, leerRespuesta, leerArchivos, textoParaInput, rutaValida },
 };

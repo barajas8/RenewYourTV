@@ -7,6 +7,7 @@ const red = require('./src/red');
 const T = require('./src/tele');
 const C = require('./src/catalogo');
 const X = require('./src/extras');
+const P = require('./src/paquetes');
 const idioma = require('./src/idioma');
 const { L } = idioma;
 const { adb } = require('./src/adb');
@@ -162,6 +163,21 @@ const api = {
   },
   aplicarPerfil: async (s, p) => X.aplicarPerfil(s, await idDe(s), p),
 
+  implementaciones: () => P.todos(),
+  async anadirImplementacion(archivo) {
+    let f = archivo;
+    if (!f) {
+      const r = await dialog.showOpenDialog(ventana, { properties: ['openFile'], filters: [{ name: 'RenewYourTV', extensions: ['rytv'] }] });
+      if (r.canceled) return null;
+      f = r.filePaths[0];
+    }
+    return P.anadir(f);
+  },
+  olvidarImplementacion: (id) => P.olvidar(id),
+  estadoImplementaciones: (s) => P.estado(s),
+  ponerImplementacion: async (s, p) => P.instalar(s, await idDe(s), p),
+  quitarImplementacion: async (s, p) => P.quitar(s, await idDe(s), p),
+
   idioma: () => ({ actual: idioma.actual, dic: idioma.dic, disponibles: idioma.disponibles(), version: app.getVersion() }),
   cambiarIdioma(l) { datos.todo.idioma = idioma.usar(l); datos.guardar(); return true; },
 
@@ -199,6 +215,7 @@ else {
   app.on('second-instance', () => { if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); } });
   app.whenReady().then(() => {
     datos.abrir(base);
+    P.abrir(base);
     idioma.usar(process.env.RENEWYOURTV_IDIOMA || datos.todo.idioma || app.getLocale());
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null); // en macOS el menú da los atajos de copiar y pegar
     ventana = new BrowserWindow({

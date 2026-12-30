@@ -19,6 +19,7 @@ Desktop app to **clean, customize and control** every Android TV and Google TV o
 | **Remote** | Control from the PC keyboard, live screen, screenshots, recording and link opening |
 | **Settings** | Animations, screensaver, ad-blocking DNS, text size, CEC |
 | **Profiles** | Save how one TV is set up and repeat it on others |
+| **Add-ons** | Install and set up your own apps from a single `.rytv` file |
 | **Console** | ADB commands for advanced users |
 | **Undo** | Re-enable anything you disabled |
 
@@ -73,6 +74,33 @@ npm run dist     # builds the installers into app/dist
 - `app/`: desktop app (Electron). `lanzador/`: RenewYourTV Launcher, the Android launcher.
 - **Release:** change `version` in `app/package.json` and push a `v1.2.3` tag; GitHub builds the installers.
 - **Translate:** copy `app/idiomas/en.json` using your language code (`fr.json`, `pt.json`…) and translate the values. It shows up in the app automatically, and `npm test` reports anything missing.
+
+## Add-ons
+
+A `.rytv` file contains one of your own apps and everything it needs to work. Load it from **Add-ons**, which shows what will change before installing and lets you remove it later. It isn’t uploaded anywhere: share it only with the people you choose.
+
+To create one, put the APK, an optional `icono.png` and this `paquete.json` in a folder. Only the fields up to `apps` are required, except `versionApp` and `descripcion`:
+
+```json
+{
+  "formato": "renewyourtv-paquete", "version": 1,
+  "id": "org.ejemplo.tele", "nombre": "Mi app", "versionApp": "1.0", "descripcion": "",
+  "apps": [{ "archivo": "app.apk", "pkg": "org.ejemplo.tele" }],
+  "permisos": [{ "pkg": "org.ejemplo.tele", "permiso": "android.permission.READ_TV_LISTINGS" }],
+  "accesibilidad": ["org.ejemplo.tele/.MiServicio"],
+  "favoritas": ["org.ejemplo.tele"],
+  "appTv": { "pkg": "org.ejemplo.tele", "extra": "input" },
+  "desactivar": ["com.ejemplo.app_sustituida"],
+  "requiere": { "sdk": 23, "instaladas": [] }
+}
+```
+
+```bash
+cd app
+node scripts/crear-paquete.js ../my-folder
+```
+
+`appTv` makes the launcher’s **Inputs** button open your app, passing the input ID in the given extra. A package can’t run commands, touch system parts or request permissions outside the list in `app/src/paquetes.js`.
 
 ## License
 

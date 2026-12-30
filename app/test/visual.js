@@ -36,6 +36,12 @@ module.exports = (v, app) => {
       await ir('archivos'); await filas('archivos'); await js("document.querySelector('.item .enl').click()"); await espera(hayTexto('main .fila .enl', 'Download'), 'carpeta'); await foto('11-archivos');
       await ir('perfiles'); await espera("document.querySelectorAll('.t').length===3", 'perfiles'); await foto('12-perfiles');
       await clic(L('Copiar')); await dialogo('copiar'); await acepta(); await espera(hayTexto('.av', L('{0}: {1} cambios aplicados', 'Oficina', '§').split('§')[1]), 'copiado');
+      const { zipSync, strToU8 } = require('fflate');
+      const pq = path.join(sal, 'demo.rytv');
+      fs.writeFileSync(pq, zipSync({ 'app.apk': strToU8('PKG:org.ejemplo.tele 1.2'), 'icono.png': fs.readFileSync(path.join(__dirname, '..', 'ui', 'icono.png')), 'paquete.json': strToU8(JSON.stringify({ formato: 'renewyourtv-paquete', version: 1, id: 'org.ejemplo.tele', nombre: 'Demo', versionApp: '1.2', apps: [{ archivo: 'app.apk', pkg: 'org.ejemplo.tele' }], accesibilidad: ['org.ejemplo.tele/.Teclas'], favoritas: ['org.ejemplo.tele'], appTv: { pkg: 'org.ejemplo.tele', extra: 'input' } })) }));
+      await ir('implementaciones'); await espera(hayTexto('.vacio', '.rytv'), 'sin implementaciones'); await js(`E.soltar([${JSON.stringify(pq)}])`); await espera("document.querySelector('.impl')", 'implementación');
+      await clic(L('Instalar')); await dialogo('instalar'); await foto('14-impl-confirmar'); await acepta(); await espera(hayTexto('.impl button', L('Quitar de la tele')), 'puesta'); await foto('15-implementaciones');
+      await clic(L('Quitar de la tele')); await dialogo('quitar'); await acepta(); await espera(`!${hayTexto('.impl button', L('Quitar de la tele'))}`, 'quitada');
       await ir('consola'); await js("(()=>{const i=document.querySelector('main input');i.value='getprop ro.product.model';i.form.requestSubmit()})()"); await espera(hayTexto('.salida', 'MIBOX4'), 'consola'); await foto('13-consola');
       await ir('historial'); await filas('historial'); await foto('9-historial');
       fs.writeFileSync(path.join(sal, 'faltan.json'), JSON.stringify(await js('[...window.__faltan]'), null, 1));

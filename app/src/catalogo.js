@@ -53,6 +53,9 @@ const NOMBRES = {
 
 const LANZADORES_DE_SERIE = ['com.google.android.tvlauncher', 'com.google.android.leanbacklauncher', 'com.google.android.apps.tv.launcherx'];
 
+// Apps de TV de fábrica: solo se desactivan al instalar otra que las sustituya.
+const APPS_TV = ['com.mediatek.wwtv.tvcenter', 'com.xiaomi.mitv.tvplayer', 'com.mitv.tvplayer', 'com.droidlogic.tvsource', 'com.google.android.tv'];
+
 // Desactivar esto puede dejar la tele inservible o sin forma de recuperarla.
 const PROTEGIDAS = [
   /^android$/, /^com\.android\.(systemui|settings|shell|bluetooth|phone|packageinstaller|permissioncontroller|se|keychain|certinstaller|location|server|providers|tv\.settings|networkstack|externalstorage|inputmethod)/,
@@ -78,4 +81,4 @@ function nombre(p) {
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 
-module.exports = { PRESCINDIBLES, NOMBRES, LANZADORES_DE_SERIE, PAQUETE, protegida, sospechosa, nombre };
+module.exports = { PRESCINDIBLES, NOMBRES, LANZADORES_DE_SERIE, APPS_TV, PAQUETE, protegida, sospechosa, nombre };

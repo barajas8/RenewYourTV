@@ -8,7 +8,7 @@ const limpia = (x) => x.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
 
 function textos() {
   const r = new Set();
-  for (const f of ['main.js', 'src/tele.js', 'src/extras.js', 'src/adb.js', 'src/catalogo.js']) for (const m of lee(f).matchAll(/\bL\('((?:[^'\\]|\\.)+)'/g)) r.add(limpia(m[1]));
+  for (const f of ['main.js', 'src/tele.js', 'src/extras.js', 'src/paquetes.js', 'src/adb.js', 'src/catalogo.js']) for (const m of lee(f).matchAll(/\bL\('((?:[^'\\]|\\.)+)'/g)) r.add(limpia(m[1]));
   const C = require('../src/catalogo');
   for (const [n, d] of Object.values(C.PRESCINDIBLES)) { r.add(n); r.add(d); }
   for (const n of Object.values(C.NOMBRES)) r.add(n);

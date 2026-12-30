@@ -3,6 +3,8 @@
 /RenewYourTV/
 /instaladores/
 /clave/
+/privado/
+*.rytv
 *.keystore
 *.jks
 local.properties

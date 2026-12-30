@@ -109,3 +109,50 @@ test('no desinstala la pantalla de inicio en uso', async () => {
   await a.rejects(T.desinstalar(M, 'com.otro.launcher'), /pantalla de inicio actual/);
   a.ok(leer()[M].apps['com.otro.launcher']);
 });
+
+// ------------------------------------------------------------------ implementaciones
+const P = require('../src/paquetes');
+const { zipSync, strToU8 } = require('fflate');
+const FICHA = {
+  formato: 'renewyourtv-paquete', version: 1, id: 'org.ejemplo.tele', nombre: 'Mi app', versionApp: '1.2', apps: [{ archivo: 'app.apk', pkg: 'org.ejemplo.tele' }],
+  permisos: [{ pkg: 'org.ejemplo.tele', permiso: 'android.permission.READ_TV_LISTINGS' }], accesibilidad: ['org.ejemplo.tele/.Teclas'], desactivar: ['com.mediatek.wwtv.tvcenter'],
+  favoritas: ['org.ejemplo.tele'], appTv: { pkg: 'org.ejemplo.tele', extra: 'input' }, requiere: { sdk: 23, instaladas: ['com.mediatek.tvinput'] },
+};
+const crea = (o = {}, contenido = 'PKG:org.ejemplo.tele 1.2') => { const f = path.join(dir, `${Math.random()}.rytv`); fs.writeFileSync(f, zipSync({ 'paquete.json': strToU8(JSON.stringify({ ...FICHA, ...o })), 'app.apk': strToU8(contenido) })); return f; };
+const conTv = () => cambia((e) => { e[X].apps['com.mediatek.wwtv.tvcenter'] = { sis: true }; e[X].apps['app.renewyourtv.launcher'].v = '2.5'; e[X].cfg = { config: { c1: '#112233' }, favoritas: ['com.stremio.one', 'com.mediatek.wwtv.tvcenter'] }; });
+test('implementación: instalar, actualizar y quitar', async () => {
+  P.abrir(fs.mkdtempSync(path.join(dir, 'p'))); conTv();
+  const f = crea(); a.equal(P.anadir(f).resumen.length, 6); a.equal(P.todos()[0].nombre, 'Mi app');
+  a.deepEqual(await P.estado(X), { 'org.ejemplo.tele': null });
+  for (let i = 0; i < 2; i++) { // la segunda vez es una actualización y no debe perder cómo deshacer
+    const r = await P.instalar(X, 'XIAOMI1', 'org.ejemplo.tele'); a.deepEqual([r.errores, r.avisos], [[], []]);
+  }
+  let t = leer()[X];
+  a.deepEqual(await P.estado(X), { 'org.ejemplo.tele': '1.2' }); a.ok(t.apps['com.mediatek.wwtv.tvcenter'].des); a.ok(t.permisos.includes('android.permission.READ_TV_LISTINGS'));
+  a.equal(t.set.enabled_accessibility_services, 'otra.app/.Servicio:org.ejemplo.tele/org.ejemplo.tele.Teclas');
+  a.deepEqual(t.cfg, { config: { c1: '#112233' }, favoritas: ['com.stremio.one', 'org.ejemplo.tele'], appTv: { pkg: 'org.ejemplo.tele', extra: 'input' } });
+  await P.quitar(X, 'XIAOMI1', 'org.ejemplo.tele'); t = leer()[X];
+  a.equal('org.ejemplo.tele' in t.apps, false); a.equal(t.apps['com.mediatek.wwtv.tvcenter'].des, false); a.equal(t.set.enabled_accessibility_services, 'otra.app/.Servicio');
+  a.deepEqual(t.cfg.favoritas, ['com.stremio.one', 'com.mediatek.wwtv.tvcenter']); a.equal(t.cfg.appTv.pkg, ''); a.deepEqual(datos.todo.implementaciones.XIAOMI1, {});
+});
+test('implementación: si algo no cuadra, no se quita la app de fábrica', async () => {
+  P.abrir(fs.mkdtempSync(path.join(dir, 'p'))); conTv(); P.anadir(crea());
+  await a.rejects(P.instalar(M, 'MIBOX1', 'org.ejemplo.tele'), /no es para este modelo/); a.equal('org.ejemplo.tele' in leer()[M].apps, false);
+  cambia((e) => { e[X].sinPermisos = true; });
+  const r = await P.instalar(X, 'XIAOMI1', 'org.ejemplo.tele'); a.equal(r.errores.length, 1); a.ok(!leer()[X].apps['com.mediatek.wwtv.tvcenter'].des);
+  P.anadir(crea({}, 'PKG:com.otra.cosa 1')); cambia((e) => { delete e[X].apps['org.ejemplo.tele']; });
+  await a.rejects(P.instalar(X, 'XIAOMI1', 'org.ejemplo.tele'), /no es la app/); a.equal('com.otra.cosa' in leer()[X].apps, false);
+});
+test('implementación: con un lanzador antiguo avisa y no desactiva nada', async () => {
+  P.abrir(fs.mkdtempSync(path.join(dir, 'p'))); conTv(); cambia((e) => { e[X].apps['app.renewyourtv.launcher'].v = '2.4'; }); P.anadir(crea());
+  const r = await P.instalar(X, 'XIAOMI1', 'org.ejemplo.tele'); a.match(r.errores[0], /actualiza antes/); a.ok(!leer()[X].apps['com.mediatek.wwtv.tvcenter'].des);
+});
+test('implementación: rechaza lo que no debe pedir', () => {
+  P.validar(FICHA);
+  const malos = [{ formato: 'x' }, { id: 'com.otra.app' }, { apps: [] }, { apps: [{ archivo: '../a.apk', pkg: 'org.ejemplo.tele' }] }, { apps: [{ archivo: 'a.apk', pkg: 'com.android.systemui' }], id: 'com.android.systemui' },
+    { permisos: [{ pkg: 'org.ejemplo.tele', permiso: 'android.permission.WRITE_SECURE_SETTINGS' }] }, { permisos: [{ pkg: 'com.otra.app', permiso: 'android.permission.READ_TV_LISTINGS' }] },
+    { accesibilidad: ['com.otra.app/.S'] }, { accesibilidad: ["org.ejemplo.tele/.S';reboot"] }, { desactivar: ['com.android.systemui'] }, { desactivar: ['com.google.android.tvlauncher'] }, { appTv: undefined }, { appTv: { pkg: 'org.ejemplo.tele', extra: 'a b' } },
+    { desactivar: ['a.b;reboot'] }, { favoritas: ['com.otra.app'] }];
+  for (const m of malos) a.throws(() => P.validar({ ...FICHA, ...m }), undefined, JSON.stringify(m));
+  a.throws(() => P.validar(null));
+});

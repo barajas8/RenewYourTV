@@ -39,6 +39,9 @@ function sh(c) {
   if (/uptime/.test(c)) return '90000.12 1000.0';
   if (/dumpsys power/.test(c)) return '  mWakefulness=Awake';
   if (/dumpsys package app.renewyourtv/.test(c)) return t.apps[LANZADOR] ? `    versionName=${t.apps[LANZADOR].v}` : '';
+  if ((m = c.match(/^dumpsys package ([\w.]+)/))) return t.apps[m[1]]?.v ? `    versionName=${t.apps[m[1]].v}` : '';
+  if ((m = c.match(/^pm grant (\S+) (\S+)/))) { (t.permisos ??= []).push(m[2]); return t.sinPermisos ? 'Exception occurred while executing: java.lang.SecurityException' : ''; }
+  if (/^pm list packages$/.test(c)) return lista(() => true);
   if (/resolve-activity/.test(c)) return `priority=0 preferredOrder=0\n${home()}/.MainActivity`;
   if ((m = c.match(/set-home-activity ([\w.]+)/))) { t.home = m[1]; return 'Success'; }
   if (/query-activities/.test(c)) return Object.entries(t.apps).filter(([p, a]) => !a.des && /launcher/.test(p)).map(([p]) => `    ${p}/.MainActivity`).join('\n') + '\n    com.android.tv.settings/.system.FallbackHome';
@@ -76,8 +79,9 @@ function sh(c) {
     const orden = c.match(/orden (\w+)/)[1], d = JSON.parse(Buffer.from(c.match(/datos (\S+)/)[1], 'base64'));
     if (!t.apps[LANZADOR] || parseFloat(t.apps[LANZADOR].v) < 2) return 'Broadcast completed: result=0';
     let o = { ok: true };
-    if (orden === 'guardar') { t.cfg = { config: d.config, favoritas: d.favoritas }; o = { ...t.cfg, ok: true }; }
-    if (orden === 'leer') o = { config: {}, favoritas: ['com.stremio.one', 'org.xbmc.kodi', 'com.netflix.ninja'], ...t.cfg, ok: true };
+    if (orden === 'guardar') { t.cfg = { ...t.cfg, ...(d.config && { config: d.config }), ...(d.favoritas && { favoritas: d.favoritas }) }; o = { ...t.cfg, ok: true }; }
+    if (orden === 'leer') o = { config: {}, favoritas: ['com.stremio.one', 'org.xbmc.kodi', 'com.netflix.ninja'], ...(parseFloat(t.apps[LANZADOR].v) >= 2.5 && { appTv: { pkg: '', extra: '' } }), ...t.cfg, ok: true };
+    if (orden === 'apptv') t.cfg = { ...t.cfg, appTv: d };
     if (orden === 'apps') o.apps = Object.entries(t.apps).filter(([, a]) => a.n).map(([pkg, a]) => ({ pkg, nombre: a.n }));
     if (orden === 'imagenes') o.imagenes = {};
     return `Broadcasting: Intent { ... }\nBroadcast completed: result=1, data="${Buffer.from(JSON.stringify(o)).toString('base64')}"`;
@@ -90,7 +94,11 @@ else if (cmd === 'shell') {
   const partes = /^(find|if |for |\[ )/.test(c) ? [c] : c.split(/; (?!then|else|fi)/);
   out(partes.map(sh).filter((x) => x !== '').join('\n'));
   guarda();
-} else if (cmd === 'install') { t.apps[LANZADOR] = { v: '2.0' }; guarda(); out('Success'); }
+} else if (cmd === 'install') {
+  const m = fs.readFileSync(r[1]).subarray(0, 100).toString().match(/^PKG:(\S+) (\S+)/); // APK de mentira de las pruebas
+  if (m) t.apps[m[1]] = { v: m[2], n: m[1] }; else t.apps[LANZADOR] = { v: '2.5' };
+  guarda(); out('Success');
+}
 else if (cmd === 'install-multiple') { t.trozos = r.slice(1).map((f) => fs.readFileSync(f, 'utf8')); guarda(); out('Success'); }
 else if (cmd === 'push') { t.archivos[r[1] + require('path').basename(r[0])] = fs.statSync(r[0]).size; guarda(); out('1 file pushed'); }
 else if (cmd === 'uninstall') { delete t.apps[r[0]]; guarda(); out('Success'); }

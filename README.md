@@ -19,6 +19,7 @@ Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y
 | **Mando** | Control desde el PC con el teclado, pantalla en directo, capturas, grabación y apertura de enlaces |
 | **Ajustes** | Animaciones, salvapantallas, DNS sin anuncios, tamaño del texto, CEC |
 | **Perfiles** | Guarda cómo tienes una tele y repítelo en otras |
+| **Implementaciones** | Instala y configura tus propias apps con un solo archivo `.rytv` |
 | **Consola** | Órdenes de ADB para usuarios avanzados |
 | **Deshacer** | Reactiva lo que hayas desactivado |
 
@@ -75,6 +76,33 @@ npm run dist     # crea los instaladores en app/dist
 - **Publicar una versión:** cambia `version` en `app/package.json` y sube una etiqueta `v1.2.3`; GitHub crea los instaladores.
 - **Traducir:** copia `app/idiomas/en.json` con el código de tu idioma (`fr.json`, `pt.json`…) y traduce los valores. Aparecerá solo en la app, y `npm test` avisa si falta algo.
 - **Apps prescindibles:** están en `app/src/catalogo.js`. Marca como `segura` solo lo comprobado en una tele real; ante la duda, `opcional`.
+
+## Implementaciones
+
+Un archivo `.rytv` lleva una app tuya y lo que necesita para funcionar. Se carga desde **Implementaciones**, que enseña lo que va a cambiar antes de instalar y permite quitarlo después. No se sube a ningún sitio: compártelo solo con quien quieras.
+
+Para crear uno, pon en una carpeta el APK, un `icono.png` opcional y este `paquete.json`. Solo son obligatorios los campos hasta `apps`, salvo `versionApp` y `descripcion`:
+
+```json
+{
+  "formato": "renewyourtv-paquete", "version": 1,
+  "id": "org.ejemplo.tele", "nombre": "Mi app", "versionApp": "1.0", "descripcion": "",
+  "apps": [{ "archivo": "app.apk", "pkg": "org.ejemplo.tele" }],
+  "permisos": [{ "pkg": "org.ejemplo.tele", "permiso": "android.permission.READ_TV_LISTINGS" }],
+  "accesibilidad": ["org.ejemplo.tele/.MiServicio"],
+  "favoritas": ["org.ejemplo.tele"],
+  "appTv": { "pkg": "org.ejemplo.tele", "extra": "input" },
+  "desactivar": ["com.ejemplo.app_sustituida"],
+  "requiere": { "sdk": 23, "instaladas": [] }
+}
+```
+
+```bash
+cd app
+node scripts/crear-paquete.js ../mi-carpeta
+```
+
+`appTv` hace que el botón **Entrada** del lanzador abra tu app, con el identificador de la entrada en el extra indicado. Un paquete no puede ejecutar órdenes, tocar piezas del sistema ni pedir permisos fuera de la lista de `app/src/paquetes.js`.
 
 ## Licencia
 
