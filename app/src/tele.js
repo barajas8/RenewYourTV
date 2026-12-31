@@ -9,7 +9,7 @@ const { L } = require('./idioma');
 const { anterior } = require('./novedad');
 
 const LANZADOR = 'app.renewyourtv.launcher';
-const VERSION_LANZADOR = '2.8'; // la de recursos/RenewYourTVLauncher.apk; una prueba comprueba que coinciden
+const VERSION_LANZADOR = '2.9'; // la de recursos/RenewYourTVLauncher.apk; una prueba comprueba que coinciden
 const INICIO = `${LANZADOR}/.MainActivity`;
 const GUARDIA = `${LANZADOR}/${LANZADOR}.HomeGuard`;
 

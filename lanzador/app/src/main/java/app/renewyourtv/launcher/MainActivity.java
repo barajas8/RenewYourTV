@@ -236,6 +236,9 @@ public class MainActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(48), dp(28), dp(48), 0);
+        // Los botones crecen al enfocarlos: que la barra no los recorte.
+        top.setClipChildren(false);
+        top.setClipToPadding(false);
 
         TextClock hora = new TextClock(this);
         String fh = cfg.reloj24 ? "HH:mm" : "h:mm";
