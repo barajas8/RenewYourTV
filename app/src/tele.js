@@ -124,6 +124,9 @@ async function apps(s) {
   return [...leerPaquetes(t.ter).map(crea(false)), ...leerPaquetes(t.sis).map(crea(true))];
 }
 
+/** Solo las que se pueden abrir y están activas; mucho más ligera que apps(). */
+const abribles = async (s) => (await ordenLanzador(s, 'apps')).apps;
+
 async function desactivar(s, id, pkg, { tv = false } = {}) {
   exigirPaquete(pkg);
   if (C.protegida(pkg) && !(tv && C.APPS_TV.includes(pkg))) throw new Error(L('{0} es necesaria para que la tele funcione', C.nombre(pkg)));
@@ -392,6 +395,6 @@ async function renombrar(s, n) {
 module.exports = {
   HOME, LANZADOR, VERSION_LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
   conectar, estado, info, apps, desactivar, activar, desinstalar, abrir, cerrar, instalar, analizar, limpiar, ponerLanzador, quitarLanzador,
-  leerConfig, guardarConfig, ponerFavoritas, ponerAppTv, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
+  abribles, leerConfig, guardarConfig, ponerFavoritas, ponerAppTv, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
   _: { secciones, leerDf, leerMemoria, leerPaquetes, leerTamanos, leerRespuesta, leerArchivos, textoParaInput, rutaValida },
 };

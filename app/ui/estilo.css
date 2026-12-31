@@ -15,6 +15,7 @@ nav button { text-align:left; background:none; border:0; border-radius:10px; pad
 nav button:hover { background:var(--panel); } nav button.on { background:var(--rojo); color:#fff; font-weight:600; }
 .cuerpo { flex:1; min-width:0; display:flex; flex-direction:column; }
 header { display:flex; align-items:center; gap:12px; padding:14px 28px; min-height:62px; border-bottom:1px solid var(--linea); }
+#lanzador { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 28px; background:#e0202c33; border-bottom:1px solid var(--linea); } #lanzador[hidden] { display:none; } #lanzador .b { flex:none; }
 #chips { display:flex; flex-wrap:wrap; gap:8px; }
 main { flex:1; overflow:auto; padding:24px 28px 40px; outline:none; }
 :focus-visible { outline:2px solid #fff; outline-offset:2px; }

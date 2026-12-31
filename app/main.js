@@ -93,6 +93,7 @@ const api = {
   },
 
   apps: (s) => T.apps(s),
+  abribles: (s) => T.abribles(s),
   desactivar: async (s, p) => T.desactivar(s, await idDe(s), p),
   activar: async (s, p) => T.activar(s, await idDe(s), p),
   desinstalar: (s, p) => T.desinstalar(s, p),

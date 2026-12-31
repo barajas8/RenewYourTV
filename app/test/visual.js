@@ -19,6 +19,10 @@ module.exports = (v, app) => {
     try {
       v.showInactive();
       await espera("document.querySelectorAll('.t').length===5", 'teles'); await espera("document.querySelector('#nueva')", 'aviso de versión'); await foto('0-novedad'); await js("document.querySelector('#nueva').remove()"); await foto('1-teles');
+      const barraL = (si) => espera(`document.querySelector('#lanzador').hidden===${!si}`, 'aviso del lanzador ' + si), chipsOn = () => js("document.querySelectorAll('#chips .chip.on').length");
+      await barraL(true); await js("document.querySelector('#lanzador button').click()"); await espera("document.querySelector('.tv .dock')", 'llevar a actualizar'); await barraL(false);
+      if (await chipsOn() !== 1) throw new Error('el aviso debe elegir solo la tele pendiente');
+      await foto('1b-actualizar'); await js("document.querySelectorAll('#chips .chip:not(.on)').forEach(()=>document.querySelector('#chips .chip:not(.on)').click())"); if (await chipsOn() !== 3) throw new Error('no se han vuelto a elegir las teles');
       const { L } = require('../src/idioma');
       const hayTexto = (sel, t) => `[...document.querySelectorAll('${sel}')].some(b=>b.textContent.includes(${JSON.stringify(t)}))`;
       const acepta = () => js("document.querySelector('dialog .pri').click()");
@@ -35,14 +39,19 @@ module.exports = (v, app) => {
       if (await js(hayTexto('.item.app', 'TizenTube'))) throw new Error('una app instalada por ti no debe salir en recomendadas');
       await js("document.querySelectorAll('main .chip')[0].click()"); await marca('TizenTube'); await clic(L('Quitar de la tele')); await dialogo('quitar'); await acepta(); await espera(hayTexto('.av', L('Apps quitadas')), 'quitadas'); await espera(`document.querySelectorAll('.item.app').length>0 && !${hayTexto('.item.app', 'TizenTube')}`, 'sin TizenTube');
       await ir('personalizar'); await espera("document.querySelector('.tv .dock')", 'vista'); await js("document.querySelectorAll('.tema')[1].click()"); await new Promise((r) => setTimeout(r, 300)); await foto('6-personalizar');
-      await clic(L('Instalar y usar como inicio')); await espera(hayTexto('.b.pri', L('Aplicar a {0} teles', 3)), 'instalado');
+      await clic(L('Instalar y usar como inicio')); await espera(hayTexto('.b.pri', L('Aplicar a {0} teles', 3)), 'instalado'); await ir('teles'); await barraL(false); await ir('personalizar'); await espera("document.querySelector('.tv .dock')", 'vuelta');
       await clic(L('Aplicar a {0} teles', 3)); await espera(hayTexto('.av', L('Aplicado')), 'aplicado');
       const T = require('../src/tele'), uno = '10.0.0.11:5555', filaEs = (l) => espera(`[...document.querySelectorAll('.pers .lista .n')].map(x=>x.textContent).join()===${JSON.stringify(l)}`, 'fila ' + l);
       await js("document.querySelectorAll('.chip')[1].click();document.querySelectorAll('.chip')[1].click()"); await espera("document.querySelector('.tv .dock')", 'vista 2');
       await T.ponerFavoritas(uno, ['org.xbmc.kodi', 'com.stremio.one']); await filaEs('Kodi,Stremio'); await foto('6b-sincronizada'); await espera("document.querySelector('.tv .caja.ico')", 'tarjeta con icono'); if (await js("new Set([...document.querySelectorAll('.tv .caja')].map(x=>Math.round(x.offsetWidth))).size") !== 1) throw new Error('tarjetas de distinto tamaño');
       await js("document.querySelectorAll('.pers .lista .item .b')[1].click()"); await filaEs('Stremio,Kodi'); // cambio a medias en el PC
       await T.ponerFavoritas(uno, ['org.xbmc.kodi']); await espera(hayTexto('.av.mal', L('La fila también ha cambiado en la tele. Si pulsas Aplicar, quedará como la ves aquí')), 'aviso de fila'); await filaEs('Stremio,Kodi'); await js("document.querySelectorAll('.av.mal').forEach(x=>x.remove())");
-      await js("(()=>{const b=document.querySelectorAll('#chips .chip');b[1].click();document.querySelectorAll('#chips .chip')[2].click()})()"); await filaEs('Kodi'); // una sola tele: cambiar un color no toca la fila
+      await js("(()=>{const b=document.querySelectorAll('#chips .chip');b[1].click();document.querySelectorAll('#chips .chip')[2].click()})()"); await filaEs('Kodi');
+      const enMenu = (si) => espera(`[...document.querySelectorAll('.pers .lista option')].some(x=>x.value==='org.nueva.app')===${si}`, 'app nueva en el menú ' + si);
+      await enMenu(false); const apk = path.join(sal, 'nueva.apk'); fs.writeFileSync(apk, 'PKG:org.nueva.app 1.0'); const { adb } = require('../src/adb');
+      await adb(['-s', uno, 'install', '-r', apk]); await js("E.cfg.leidas=0"); await enMenu(true); // sin salir de la página
+      await adb(['-s', uno, 'uninstall', 'org.nueva.app']); await new Promise((r) => setTimeout(r, 1600)); await ir('teles'); await ir('personalizar'); await enMenu(false); await filaEs('Kodi'); // y al volver a entrar
+      // una sola tele: cambiar un color no toca la fila
       await js("document.querySelectorAll('.tema')[2].click()"); await T.ponerFavoritas(uno, ['com.netflix.ninja', 'org.xbmc.kodi']); await clic(L('Aplicar')); await filaEs('Netflix,Kodi');
       if ((await T.leerConfig(uno)).favoritas.join() !== 'com.netflix.ninja,org.xbmc.kodi') throw new Error('Aplicar ha pisado la fila de la tele');
       await js("document.querySelectorAll('#chips .chip')[1].click();document.querySelectorAll('#chips .chip')[2].click()");

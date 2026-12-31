@@ -81,6 +81,14 @@ function chips() {
     class: 'chip' + (E.sel.has(t.serie) ? ' on' : ''), 'aria-pressed': String(E.sel.has(t.serie)),
     onclick: () => { E.sel.has(t.serie) ? E.sel.delete(t.serie) : E.sel.add(t.serie); E.analisis = E.apps = E.cfg = null; chips(); if (E.pag !== 'teles') pintar(); },
   }, nombreT(t))) : [h('span', { class: 'tenue' }, E.buscando ? 'Buscando teles…' : 'ninguna tele conectada')]));
+  avisoLanzador();
+}
+/** Aviso en todas las páginas: teles con un lanzador más antiguo que el que trae este programa. */
+function avisoLanzador() {
+  const l = listas().filter((t) => t.lanzador.version && !t.lanzadorAlDia), b = $('#lanzador');
+  b.hidden = !l.length || (E.pag === 'personalizar' && l.every((t) => E.sel.has(t.serie))); // ahí ya está el botón de actualizar
+  b.replaceChildren(h('span', {}, L('Hay una versión nueva del RenewYourTV Launcher para: {0}.', l.map(nombreT).join(', '))),
+    h('button', { class: 'b pri', onclick: () => { E.sel = new Set(l.map((t) => t.serie)); E.analisis = E.apps = E.cfg = null; E.pag = 'personalizar'; chips(); ir('personalizar'); } }, 'Actualizar lanzador'));
 }
 const cab = (t, s, ...b) => h('div', { class: 'cab' }, h('div', {}, h('h1', {}, t), h('div', { class: 'tenue' }, s)), h('div', { class: 'fila' }, b));
 const vacio = (t, ...x) => h('div', { class: 'vacio' }, h('p', {}, t), x);
@@ -90,6 +98,7 @@ function pintar() {
   clearInterval(E.reloj);
   E.soltar = null;
   const turno = ++E.turno;
+  avisoLanzador();
   for (const b of document.querySelectorAll('#nav button')) { b.classList.toggle('on', b.dataset.p === E.pag); if (b.dataset.p === E.pag) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (!['teles', 'historial', 'implementaciones'].includes(E.pag) && !elegidas().length) {
     main.replaceChildren(vacio(listas().length ? 'Elige arriba al menos una tele.' : 'Todavía no hay ninguna tele conectada.', !listas().length && h('button', { class: 'b pri', onclick: () => ir('teles') }, 'Ir a Mis teles')));
@@ -281,13 +290,13 @@ const paginas = {
     const nuevas = sel.filter((t) => t.lanzador.version && parseFloat(t.lanzador.version) >= 2);
     if (!E.cfg) {
       main.replaceChildren(cab('Personalizar', 'Leyendo el lanzador…'));
-      const c = { k: { ...BASE }, favs: [], fotos: {}, apps: [], fondoNuevo: null, tocado: false, filaTocada: false, cambios: 0, enTele: '', probadas: new Set() };
+      const c = { k: { ...BASE }, favs: [], fotos: {}, apps: [], fondoNuevo: null, tocado: false, filaTocada: false, cambios: 0, enTele: '', probadas: new Set(), leidas: Date.now() };
       const r = await Promise.all(nuevas.map((t) => llamar('apps', t.serie).catch(() => [])));
       const m = new Map(); r.flat().filter((a) => a.abrible && !a.desactivada).forEach((a) => m.set(a.pkg, a.nombre));
       c.apps = [...m].sort((a, b) => a[1].localeCompare(b[1], IDI));
       if (nuevas[0]) { try { const x = await llamar('leerConfig', nuevas[0].serie); Object.assign(c.k, x.config); c.favs = x.favoritas; c.enTele = c.favs.join(); } catch (e) { aviso(e.message, true); } }
       if (!vigente()) return;
-      E.cfg = c;
+      c.leidas = Date.now(); E.cfg = c;
       c.traeFotos = async () => { const todas = c.apps.map((a) => a[0]); for (const t of nuevas) { const f = todas.filter((p) => !c.fotos[p]); if (f.length) Object.assign(c.fotos, await llamar('imagenes', t.serie, f).catch(() => ({}))); } if (E.cfg === c && E.pag === 'personalizar') E.vista?.(); };
       c.traeFotos();
     }
@@ -325,7 +334,7 @@ const paginas = {
       c.cambios++; c.tocado = c.filaTocada = false; if (favoritas) c.enTele = favoritas.join();
     });
     /** Trae lo que se haya cambiado en la propia tele, sin perder lo que esté a medias aquí. */
-    const sincroniza = async () => {
+    const sincroniza = async (entrando) => {
       if (!nuevas[0] || c.leyendo || document.hidden) return;
       c.leyendo = true;
       const n = c.cambios, x = await llamar('leerConfig', nuevas[0].serie).catch(() => null);
@@ -337,12 +346,17 @@ const paginas = {
       else if (otra) c.favs = x.favoritas;
       if (!c.tocado && Object.keys(BASE).some((q) => (x.config[q] ?? BASE[q]) !== k[q])) { Object.assign(k, BASE, x.config); return pintar(); }
       if (otra) vista();
-      const sinNombre = x.favoritas.filter((p) => !c.probadas.has(p) && !c.apps.some((a) => a[0] === p));
-      if (!sinNombre.length) return;
-      sinNombre.forEach((p) => c.probadas.add(p)); // apps recién instaladas en la tele
-      for (const a of await llamar('apps', nuevas[0].serie).catch(() => [])) if (a.abrible && !a.desactivada && !c.apps.some((y) => y[0] === a.pkg)) c.apps.push([a.pkg, a.nombre]);
-      c.apps.sort((a, b) => a[1].localeCompare(b[1], IDI));
-      if (vigente()) { vista(); c.traeFotos(); }
+      // Apps instaladas o quitadas: al entrar, cada 15 s, o antes si la fila trae una desconocida.
+      const nueva = x.favoritas.filter((p) => !c.probadas.has(p) && !c.apps.some((a) => a[0] === p));
+      if (!nueva.length && Date.now() - c.leidas < (entrando ? 1500 : 15000)) return;
+      nueva.forEach((p) => c.probadas.add(p));
+      c.leidas = Date.now(); c.leyendo = true;
+      const l = await Promise.all(nuevas.map((t) => llamar('abribles', t.serie).catch(() => null)));
+      c.leyendo = false;
+      if (l.includes(null) || !vigente() || E.cfg !== c) return; // si una no contesta, se deja la lista como estaba
+      const apps = [...new Map(l.flat().map((a) => [a.pkg, a.nombre]))].sort((a, b) => a[1].localeCompare(b[1], IDI));
+      if (JSON.stringify(apps) === JSON.stringify(c.apps)) return;
+      c.apps = apps; vista(); c.traeFotos();
     };
     const poner1 = (e) => ocupado(e.target, async () => { await enTodas(sel.filter((t) => !(t.lanzadorAlDia && t.lanzador.activo)), (t) => llamar('ponerLanzador', t.serie), 'RenewYourTV Launcher listo'); await refrescar(sel); E.cfg = null; if (E.pag === 'personalizar') pintar(); });
     const quitar = async (e) => { const b = e.target; const con = sel.filter((t) => t.lanzador.version); if (await confirmar('¿Quitar el RenewYourTV Launcher?', L('Volverá la pantalla de inicio original en: {0}. Se perderá su configuración.', con.map(nombreT).join(', ')), 'Quitar')) ocupado(b, async () => { await enTodas(con, (t) => llamar('quitarLanzador', t.serie), 'Inicio original restaurado'); await refrescar(con); E.cfg = null; if (E.pag === 'personalizar') pintar(); }); };
@@ -350,7 +364,7 @@ const paginas = {
     main.replaceChildren(cab('Personalizar', 'Así se verá la pantalla de inicio de tus teles',
       sel.some((t) => t.lanzador.version) && h('button', { class: 'b', onclick: quitar }, 'Quitar lanzador'),
       h('button', { class: 'b pri', disabled: !nuevas.length, onclick: aplicar }, nuevas.length > 1 ? L('Aplicar a {0} teles', nuevas.length) : 'Aplicar')),
-    faltan.length ? h('div', { class: 't', style: { marginBottom: '16px' } }, h('div', { class: 'fila', style: { justifyContent: 'space-between' } }, h('span', {}, L('Falta instalar, actualizar o activar el RenewYourTV Launcher en: {0}.', faltan.map(nombreT).join(', '))), h('button', { class: 'b pri', onclick: poner1 }, 'Instalar y usar como inicio'))) : '',
+    faltan.length ? h('div', { class: 't', style: { marginBottom: '16px' } }, h('div', { class: 'fila', style: { justifyContent: 'space-between' } }, h('span', {}, L('Falta instalar, actualizar o activar el RenewYourTV Launcher en: {0}.', faltan.map(nombreT).join(', '))), h('button', { class: 'b pri', onclick: poner1 }, faltan.every((t) => t.lanzador.activo) ? 'Actualizar lanzador' : 'Instalar y usar como inicio'))) : '',
     h('div', { class: 'temas' }, TEMAS.map(bot), temas.map(bot), h('button', { class: 'tema', onclick: () => formulario('Guardar tema', '', [{ n: 'Nombre', ej: 'Mi tema' }], 'Guardar', async (n) => { if (!n.trim()) throw new Error('Escribe un nombre'); const { c1, c2, c3, borde, direccion } = k; await llamar('guardarTemas', [...temas, { n: n.trim().slice(0, 14), k: { c1, c2, c3, borde, direccion } }]); pintar(); }) }, h('i', { style: { display: 'grid', placeItems: 'center', fontStyle: 'normal', fontSize: '20px' } }, '+'), 'Guardar este')),
     h('div', { class: 'pers' }, h('div', {}, tvEl, k.fondo && !c.fondoNuevo ? h('p', { class: 'tenue peq', style: { marginTop: '8px' } }, 'La tele ya tiene una imagen de fondo propia; aquí se ve el degradado.') : '', h('div', { class: 't', style: { marginTop: '16px' } }, h('h2', {}, 'Fila de inicio'), !c.apps.length && h('p', { class: 'tenue peq' }, 'Disponible cuando el RenewYourTV Launcher 2.0 esté instalado.'), favsEl)),
       h('div', { class: 't' }, h('h2', {}, 'Fondo'), col('Color 1', 'c1'), col('Color 2', 'c2'), col('Color 3', 'c3'),
@@ -361,8 +375,8 @@ const paginas = {
         h('h2', {}, 'Barra superior'), si('Reloj', 'reloj'), si('Formato 24 horas', 'reloj24'), si('Fecha', 'fecha'), si('Botón Apps', 'btnApps'), si('Botón Entrada', 'btnEntrada'),
         op('Texto', h('input', { type: 'text', maxLength: 30, value: k.titulo, placeholder: 'Salón', oninput: (e) => { k.titulo = e.target.value; cambia(); } })))));
     vista();
-    sincroniza();
-    E.reloj = setInterval(sincroniza, 5000);
+    sincroniza(true);
+    E.reloj = setInterval(() => sincroniza(false), 5000);
   },
 
   // ================================================================ Mando
