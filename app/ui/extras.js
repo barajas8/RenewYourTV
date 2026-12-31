@@ -6,7 +6,11 @@ function masAcciones(a, recargar) {
   const d = $('#dlg');
   const teles = a.en.map((x) => x.t);
   const donde = teles.map(nombreT).join(', ');
+  const act = a.en.some((x) => !x.des);
+  const hacer = (metodo, hecho, filtro, cambia) => (e) => ocupado(e.target, async () => { const r = await enTodas(a.en.filter(filtro).map((x) => x.t), (t) => llamar(metodo, t.serie, a.pkg), hecho); if (r.length && cambia) { d.close(); recargar(); } });
   d.replaceChildren(h('h2', {}, a.nombre), h('p', { class: 'tenue peq' }, a.pkg), h('div', { class: 'apil' },
+    act && (!a.sistema || a.abrible) && [h('button', { class: 'b', onclick: hacer('abrir', 'Abierta', (x) => !x.des) }, 'Abrir en la tele'), h('button', { class: 'b', onclick: hacer('cerrar', 'Cerrada', (x) => !x.des) }, 'Forzar cierre')],
+    act && !a.protegida && h('button', { class: 'b', onclick: hacer('desactivar', L('{0} desactivada', a.nombre), (x) => !x.des, true) }, 'Desactivar sin borrarla'),
     h('button', { class: 'b', onclick: async (e) => { const b = e.target; const dir = await llamar('elegirCarpeta'); if (dir) await ocupado(b, async () => { aviso(L('Copia guardada en {0}', await llamar('copiarApk', teles[0].serie, a.pkg, dir))); d.close(); }); } }, 'Guardar el APK en el PC'),
     !a.protegida && h('button', { class: 'b', onclick: async () => { d.close(); if (await confirmar(L('¿Borrar los datos de {0}?', a.nombre), L('Se quedará como recién instalada, sin sesión ni ajustes, en: {0}. No se puede deshacer.', donde), 'Borrar datos')) { await enTodas(teles, (t) => llamar('borrarDatos', t.serie, a.pkg), L('Datos borrados: {0}', a.nombre)); recargar(); } } }, 'Borrar datos y caché')),
   h('div', { class: 'fila' }, h('button', { class: 'b', onclick: () => d.close() }, 'Cerrar')));
@@ -14,17 +18,46 @@ function masAcciones(a, recargar) {
 }
 
 const paginasExtra = {
-  // ================================================================ Rendimiento
-  async rendimiento(vigente) {
+  // ================================================================ Optimizar
+  async optimizar(vigente) {
     const sel = elegidas();
-    main.replaceChildren(cab('Rendimiento', 'Midiendo…'));
-    const r = await enTodas(sel, (t) => llamar('memoria', t.serie));
+    main.replaceChildren(cab('Optimizar', 'Midiendo la memoria…'));
+    const r = await enTodas(sel, (t) => llamar('optimizable', t.serie));
     if (!vigente()) return;
-    main.replaceChildren(cab('Rendimiento', 'Qué está usando la memoria de cada tele', h('button', { class: 'b', onclick: pintar }, 'Actualizar'),
-      h('button', { class: 'b pri', onclick: (e) => ocupado(e.target, async () => { await enTodas(sel, (t) => llamar('cerrarTodo', t.serie), 'Memoria liberada'); if (vigente()) pintar(); }) }, 'Liberar memoria')),
-    ...r.map(({ t, v }) => h('div', { class: 't sep' }, h('div', { class: 'cabt' }, h('b', {}, nombreT(t)), v.carga !== null && h('span', { class: 'tenue' }, L('Carga del procesador: {0} %', v.carga))), barra('Memoria', v.memoria),
-      h('div', { class: 'lista' }, v.procesos.length ? v.procesos.slice(0, 15).map((p) => h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, p.nombre), h('div', { class: 'tenue peq' }, p.pkg)), h('span', {}, tam(p.bytes)),
-        p.app && !p.protegida && h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { await enTodas([t], (x) => llamar('cerrar', x.serie, p.pkg), 'Cerrada'); if (vigente()) pintar(); }) }, 'Cerrar'))) : h('p', { class: 'tenue' }, 'Esta tele no informa de los procesos.')))));
+    const P = r.map(({ t, v }) => ({ t, v, cerrar: true, desactivar: new Set(v.sobran.filter((a) => a.segura).map((a) => a.pkg)), limitar: new Set() }));
+    const lanzar = async (e) => {
+      const b = e.target;
+      const nD = P.reduce((n, x) => n + x.desactivar.size, 0), nL = P.reduce((n, x) => n + x.limitar.size, 0);
+      const partes = [P.some((x) => x.cerrar) && L('se cerrarán las apps en segundo plano'), nD && L('se desactivarán {0} apps (reversible)', nD), nL && L('{0} apps dejarán de trabajar en segundo plano (reversible)', nL)].filter(Boolean);
+      if (!partes.length) return aviso('No hay nada marcado', true);
+      if ((nD || nL) && !await confirmar('¿Optimizar ahora?', L('En {0}: {1}.', P.map((x) => nombreT(x.t)).join(', '), partes.join(', ')), 'Optimizar')) return;
+      ocupado(b, async () => {
+        const f = await enTodas(P.map((x) => x.t), (t) => { const x = P.find((y) => y.t === t); return llamar('optimizar', t.serie, { cerrar: x.cerrar, desactivar: [...x.desactivar], limitar: [...x.limitar] }); });
+        E.apps = E.analisis = null;
+        await refrescar(f.map((x) => x.t));
+        if (!vigente()) return;
+        main.replaceChildren(cab('Tele optimizada', 'Lo que desactives o limites se puede recuperar cuando quieras', h('button', { class: 'b', onclick: pintar }, 'Volver a medir')),
+          h('div', { class: 'rej' }, f.map(({ t, v }) => h('div', { class: 't' }, h('h2', {}, nombreT(t)), h('div', { class: 'grande' }, v.liberado > 1e6 ? tam(v.liberado) : 'Sin cambios'), h('p', { class: 'tenue' }, v.liberado > 1e6 ? 'de memoria liberados' : 'Ahora mismo no había más memoria que liberar'),
+            v.antes && v.despues && h('div', { class: 'dato' }, h('span', { class: 'tenue' }, 'Memoria libre'), h('span', {}, `${tam(v.antes.libre)} → ${tam(v.despues.libre)}`)),
+            h('div', { style: { marginTop: '10px' } }, v.hechas.map((x) => h('div', { class: 'peq' }, '✓ ' + x)), v.errores.map((x) => h('div', { class: 'peq', style: { color: 'var(--rojo2)' } }, '✕ ' + x)))))));
+      });
+    };
+    const fila = (a, set) => h('label', { class: 'item' }, h('input', { type: 'checkbox', checked: set.has(a.pkg), 'aria-label': a.nombre, onchange: (e) => (e.target.checked ? set.add(a.pkg) : set.delete(a.pkg)) }),
+      h('div', { class: 'n' }, h('div', {}, a.nombre), h('div', { class: 'tenue peq', title: a.motivo }, a.motivo || a.pkg)), a.bytes > 0 && h('b', {}, tam(a.bytes)));
+    const grupo = (titulo, texto, l) => l.length ? [h('h3', {}, titulo), h('p', { class: 'tenue peq' }, texto), h('div', { class: 'lista' }, l)] : '';
+    main.replaceChildren(cab('Optimizar', 'Libera memoria RAM para que la tele vaya más rápida', h('button', { class: 'b', onclick: pintar }, 'Volver a medir'), h('button', { class: 'b pri', onclick: lanzar }, 'Optimizar')),
+      ...P.map((x) => {
+        const { t, v } = x, usada = v.memoria ? Math.round(100 * (1 - v.memoria.libre / v.memoria.total)) : null;
+        return h('div', { class: 't sep' }, h('div', { class: 'cabt' }, h('b', {}, nombreT(t)), v.carga !== null && h('span', { class: 'tenue' }, L('Carga del procesador: {0} %', v.carga))),
+          usada !== null && h('div', { class: 'ram' }, h('div', { class: 'rueda' + (usada >= 85 ? ' mal' : usada >= 70 ? ' reg' : ''), style: { background: `conic-gradient(var(--c) ${usada}%, #ffffff1f 0)` } }, h('span', {}, `${usada}%`)),
+            h('div', {}, h('b', {}, usada >= 85 ? 'La memoria está casi llena' : usada >= 70 ? 'La memoria está algo cargada' : 'La memoria está bien'), h('div', { class: 'tenue' }, L('{0} libres de {1}', tam(v.memoria.libre), tam(v.memoria.total))))),
+          h('div', { class: 'lista' }, h('label', { class: 'item' }, h('input', { type: 'checkbox', checked: x.cerrar, 'aria-label': 'Cerrar apps', onchange: (e) => { x.cerrar = e.target.checked; } }), h('div', { class: 'n' }, h('div', {}, 'Cerrar apps en segundo plano'), h('div', { class: 'tenue peq' }, 'Efecto inmediato. Android volverá a abrir las que necesite')))),
+          grupo('Apps que puedes desactivar', 'No gastan memoria mientras estén desactivadas. Las recuperas en «Deshacer cambios»', v.sobran.map((a) => fila(a, x.desactivar))),
+          grupo('Apps que solo quieres abiertas cuando las usas', 'Seguirán funcionando al abrirlas, pero no trabajarán por su cuenta', v.limitables.map((a) => fila(a, x.limitar))),
+          grupo('Apps ya limitadas', 'No trabajan en segundo plano', v.limitadas.map((a) => h('div', { class: 'item' }, h('div', { class: 'n' }, a.nombre), h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { await enTodas([t], (y) => llamar('limitar', y.serie, a.pkg, false), 'Límite quitado'); if (vigente()) pintar(); }) }, 'Quitar límite')))),
+          h('details', {}, h('summary', {}, 'Ver todo lo que usa la memoria'), h('div', { class: 'lista' }, v.procesos.length ? v.procesos.slice(0, 15).map((q) => h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, q.nombre), h('div', { class: 'tenue peq' }, q.pkg)), h('span', {}, tam(q.bytes)),
+            q.app && !q.protegida && !v.enUso.includes(q.pkg) && h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { await enTodas([t], (y) => llamar('cerrar', y.serie, q.pkg), 'Cerrada'); e.target.disabled = true; }) }, 'Cerrar'))) : h('p', { class: 'tenue' }, 'Esta tele no informa de los procesos.'))));
+      }));
   },
 
   // ================================================================ Archivos

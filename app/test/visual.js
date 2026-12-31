@@ -28,12 +28,18 @@ module.exports = (v, app) => {
       await clic(L('Limpiar')); await dialogo('confirmar'); await foto('3-confirmar'); await acepta(); await espera("document.querySelector('.grande')", 'fin'); await foto('4-limpio');
       await ir('apps'); await filas('apps'); await foto('5-apps');
       await js("[...document.querySelectorAll('.item .b')].find(b=>b.textContent==='⋯').click()"); await dialogo('más'); await foto('5b-mas'); await js("document.querySelector('dialog').close()");
+      
+      const marca = (n) => js(`[...document.querySelectorAll('.item.app')].find(x=>x.querySelector('.n div').textContent===${JSON.stringify(n)}).querySelector('input').click()`);
+      await marca('Kodi'); await marca('Netflix'); await espera("!document.querySelector('.quitar').hidden", 'barra'); await foto('5c-marcadas'); await clic(L('Quitar de la tele')); await dialogo('quitar apps'); await foto('5d-quitar'); await js("document.querySelector('dialog .b').click()");
+      await clic(L('Desmarcar')); await js("document.querySelectorAll('main .chip')[1].click()"); await foto('5e-recomendadas');
+      if (await js(hayTexto('.item.app', 'TizenTube'))) throw new Error('una app instalada por ti no debe salir en recomendadas');
+      await js("document.querySelectorAll('main .chip')[0].click()"); await marca('TizenTube'); await clic(L('Quitar de la tele')); await dialogo('quitar'); await acepta(); await espera(hayTexto('.av', L('Apps quitadas')), 'quitadas'); await espera(`document.querySelectorAll('.item.app').length>0 && !${hayTexto('.item.app', 'TizenTube')}`, 'sin TizenTube');
       await ir('personalizar'); await espera("document.querySelector('.tv .dock')", 'vista'); await js("document.querySelectorAll('.tema')[1].click()"); await new Promise((r) => setTimeout(r, 300)); await foto('6-personalizar');
       await clic(L('Instalar y usar como inicio')); await espera(hayTexto('.b.pri', L('Aplicar a {0} teles', 3)), 'instalado');
       await clic(L('Aplicar a {0} teles', 3)); await espera(hayTexto('.av', L('Aplicado')), 'aplicado');
       await ir('mando'); await clic(L('Ver pantalla')); await espera("document.querySelector('.pant img')", 'pantalla'); await foto('7-mando');
       await ir('ajustes'); await espera("document.querySelectorAll('main select').length===6", 'ajustes'); await foto('8-ajustes');
-      await ir('rendimiento'); await filas('rendimiento'); await foto('10-rendimiento');
+      await ir('optimizar'); await espera("document.querySelector('.rueda')", 'optimizar'); await foto('10-optimizar'); await js("[...document.querySelectorAll('main label.item')].find(x=>x.textContent.includes('Stremio')).querySelector('input').click()"); await clic(L('Optimizar')); await dialogo('optimizar'); await acepta(); await espera("document.querySelector('.grande')", 'optimizada'); await foto('10b-optimizada');
       await ir('archivos'); await filas('archivos'); await js("document.querySelector('.item .enl').click()"); await espera(hayTexto('main .fila .enl', 'Download'), 'carpeta'); await foto('11-archivos');
       await ir('perfiles'); await espera("document.querySelectorAll('.t').length===3", 'perfiles'); await foto('12-perfiles');
       await clic(L('Copiar')); await dialogo('copiar'); await acepta(); await espera(hayTexto('.av', L('{0}: {1} cambios aplicados', 'Oficina', '§').split('§')[1]), 'copiado');

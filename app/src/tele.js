@@ -9,7 +9,7 @@ const { L } = require('./idioma');
 const { anterior } = require('./novedad');
 
 const LANZADOR = 'app.renewyourtv.launcher';
-const VERSION_LANZADOR = '2.5'; // la de recursos/RenewYourTVLauncher.apk; una prueba comprueba que coinciden
+const VERSION_LANZADOR = '2.7'; // la de recursos/RenewYourTVLauncher.apk; una prueba comprueba que coinciden
 const INICIO = `${LANZADOR}/.MainActivity`;
 const GUARDIA = `${LANZADOR}/${LANZADOR}.HomeGuard`;
 
@@ -343,10 +343,12 @@ async function tecla(s, k) {
   return true;
 }
 async function escribir(s, t) { if (t) await shell(s, `input text ${textoParaInput(t)}`); return true; }
+const FIRMA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 async function captura(s) {
   const r = await adb(['-s', s, 'exec-out', 'screencap', '-p'], { binario: true, timeout: 20000 });
-  if (r.out.length < 100 || r.out.readUInt32BE(0) !== 0x89504e47) throw new Error(L('No se pudo capturar la pantalla'));
-  return r.out;
+  const i = r.out.indexOf(FIRMA_PNG); // algunas teles escriben texto propio antes de la imagen
+  if (i < 0 || r.out.length - i < 100) throw new Error(L('No se pudo capturar la pantalla'));
+  return r.out.subarray(i);
 }
 async function reiniciar(s) { await adb(['-s', s, 'reboot'], { timeout: 15000 }); return true; }
 
@@ -388,7 +390,7 @@ async function renombrar(s, n) {
 }
 
 module.exports = {
-  LANZADOR, VERSION_LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
+  HOME, LANZADOR, VERSION_LANZADOR, AJUSTES, mismo, exigirPaquete, leerPaquetes, rutaValida, ultimaLinea, secciones,
   conectar, estado, info, apps, desactivar, activar, desinstalar, abrir, cerrar, instalar, analizar, limpiar, ponerLanzador, quitarLanzador,
   leerConfig, guardarConfig, ponerFavoritas, ponerAppTv, imagenes, tecla, escribir, captura, reiniciar, leerAjustes, ponerAjuste, renombrar,
   _: { secciones, leerDf, leerMemoria, leerPaquetes, leerTamanos, leerRespuesta, leerArchivos, textoParaInput, rutaValida },

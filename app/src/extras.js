@@ -128,7 +128,48 @@ async function memoria(s) {
   const t = T.secciones(await shell(s, 'echo @@a; head -n 1 /proc/stat; sleep 1; echo @@b; head -n 1 /proc/stat; echo @@mem; cat /proc/meminfo; echo @@p; dumpsys meminfo', { timeout: 60000 }));
   return { carga: usoCpu(t.a, t.b), memoria: T._.leerMemoria(t.mem), procesos: leerProcesos(t.p || '').slice(0, 25) };
 }
-async function cerrarTodo(s) { await shell(s, 'am kill-all'); return true; }
+
+// ------------------------------------------------------------------ optimizar
+
+const FONDO = 'RUN_ANY_IN_BACKGROUND'; // permiso de Android 9 o superior; se quita y se devuelve sin tocar la app
+/** Qué se puede hacer para liberar memoria. Solo lee. */
+async function optimizable(s) {
+  const [m, lista, txt] = await Promise.all([memoria(s), T.apps(s), shell(s, ['echo @@sdk; getprop ro.build.version.sdk', 'echo @@acc; settings get secure enabled_accessibility_services', 'echo @@tec; settings get secure default_input_method',
+    `echo @@casa; ${T.HOME}`, 'echo @@foco; dumpsys activity activities | grep ResumedActivity', `echo @@lim; cmd appops query-op ${FONDO} ignore`].join('; '))]);
+  const t = T.secciones(txt), usa = new Map(m.procesos.map((p) => [p.pkg, p.bytes]));
+  // Lo que se está usando: la app en pantalla, el inicio, el teclado y las apps que atienden al mando.
+  const enUso = new Set([t.acc, t.tec, T.ultimaLinea(t.casa || ''), t.foco].flatMap((x) => [...(x || '').matchAll(/([A-Za-z][\w.]+)\//g)].map((y) => y[1])));
+  const limitadas = new Set((t.lim || '').split('\n').map((x) => x.trim()).filter((x) => C.PAQUETE.test(x)));
+  const activa = (a) => !a.desactivada && !a.protegida && !enUso.has(a.pkg);
+  const ficha = (a) => ({ pkg: a.pkg, nombre: a.nombre, motivo: a.motivo, bytes: usa.get(a.pkg) || 0, segura: a.prescindible === 'segura' });
+  const mayor = (a, b) => b.bytes - a.bytes;
+  return {
+    ...m, enUso: [...enUso],
+    sobran: lista.filter((a) => activa(a) && a.prescindible && (usa.has(a.pkg) || !usa.size)).map(ficha).sort(mayor),
+    limitables: Number(t.sdk) >= 28 ? lista.filter((a) => activa(a) && !a.prescindible && (!a.sistema || a.abrible) && usa.has(a.pkg) && !limitadas.has(a.pkg)).map(ficha).sort(mayor) : [],
+    limitadas: lista.filter((a) => limitadas.has(a.pkg) && !a.desactivada && (!a.sistema || a.abrible)).map(ficha),
+  };
+}
+async function limitar(s, pkg, si) {
+  T.exigirPaquete(pkg);
+  if (si && C.protegida(pkg)) throw new Error(L('{0} es necesaria para que la tele funcione', C.nombre(pkg)));
+  await shell(s, `cmd appops set ${pkg} ${FONDO} ${si ? 'ignore' : 'allow'}`);
+  const esta = (await shell(s, `cmd appops query-op ${FONDO} ignore`)).split('\n').some((x) => x.trim() === pkg);
+  if (esta !== si) throw new Error(L('Esta tele no permite limitar {0}', C.nombre(pkg)));
+  return true;
+}
+async function optimizar(s, id, op) {
+  const mide = async () => T._.leerMemoria(await shell(s, 'cat /proc/meminfo'));
+  const r = { hechas: [], errores: [], antes: await mide() };
+  const intenta = async (texto, fn) => { try { await fn(); r.hechas.push(texto); } catch (e) { r.errores.push(e.message); } };
+  for (const p of op.desactivar || []) await intenta(L('Desactivada {0}', C.nombre(p)), () => T.desactivar(s, id, p));
+  for (const p of op.limitar || []) await intenta(L('{0} ya no trabaja en segundo plano', C.nombre(p)), () => limitar(s, p, true));
+  if (op.cerrar) await intenta(L('Apps en segundo plano cerradas'), () => shell(s, 'am kill-all'));
+  await new Promise((f) => setTimeout(f, process.env.RENEWYOURTV_ADB_FALSO ? 0 : 3000)); // Android tarda un poco en devolver la memoria
+  r.despues = await mide();
+  r.liberado = r.antes && r.despues ? Math.max(0, r.despues.libre - r.antes.libre) : 0;
+  return r;
+}
 
 // ------------------------------------------------------------------ enlaces, grabación y consola
 
@@ -196,4 +237,4 @@ async function aplicarPerfil(s, id, perfil) {
   return r;
 }
 
-module.exports = { carpeta, unidades, subir, bajar, borrar, crearCarpeta, instalarPaquete, copiarApk, borrarDatos, memoria, cerrarTodo, abrirEnlace, grabar, consola, normalizar, crearPerfil, validarPerfil, aplicarPerfil, _: { leerCarpeta, elegirTrozos, leerProcesos, usoCpu } };
+module.exports = { carpeta, unidades, subir, bajar, borrar, crearCarpeta, instalarPaquete, copiarApk, borrarDatos, memoria, optimizable, optimizar, limitar, abrirEnlace, grabar, consola, normalizar, crearPerfil, validarPerfil, aplicarPerfil, _: { leerCarpeta, elegirTrozos, leerProcesos, usoCpu } };

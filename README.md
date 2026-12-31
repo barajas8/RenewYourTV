@@ -11,9 +11,9 @@ Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y
 | | |
 |---|---|
 | **Mis teles** | Las busca en la red y muestra su espacio, memoria y estado |
+| **Optimizar** | Mide la memoria RAM y la libera: cierra apps, desactiva las que sobran o impide que trabajen en segundo plano |
 | **Limpieza** | Vacía la caché, cierra apps en segundo plano, desactiva apps prescindibles y mueve archivos olvidados al PC |
-| **Aplicaciones** | Instala APK, APKS, XAPK y APKM; abre, cierra, desactiva, desinstala, copia al PC o borra datos, en varias teles a la vez |
-| **Rendimiento** | Qué apps ocupan la memoria y botón para liberarla |
+| **Aplicaciones** | Instala APK, APKS, XAPK y APKM; marca las que no quieras y quítalas de una vez, en varias teles; también abre, cierra, copia al PC o borra datos |
 | **Archivos** | Explora la tele y sus USB; envía, descarga y borra |
 | **Personalizar** | Instala el RenewYourTV Launcher, una pantalla de inicio sin anuncios, y cambia colores, fondo, reloj, tarjetas y favoritas con vista previa |
 | **Mando** | Control desde el PC con el teclado, pantalla en directo, capturas, grabación y apertura de enlaces |

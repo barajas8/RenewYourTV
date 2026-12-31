@@ -52,7 +52,7 @@ function confirmar(titulo, texto, boton) {
     const d = $('#dlg');
     // Se responde al pulsar: con la ventana tapada, el evento «close» puede no llegar.
     const fin = (v) => { d.close(); res(v); };
-    d.replaceChildren(h('h2', {}, titulo), h('p', { class: 'tenue' }, texto), h('div', { class: 'fila' },
+    d.replaceChildren(h('h2', {}, titulo), h('div', { class: 'tenue' }, texto), h('div', { class: 'fila' },
       h('button', { class: 'b', onclick: () => fin(false) }, 'Cancelar'), h('button', { class: 'b pri', onclick: () => fin(true) }, boton)));
     d.addEventListener('close', () => res(false), { once: true }); // tecla Esc
     d.showModal();
@@ -202,32 +202,76 @@ const paginas = {
       for (const { t, v } of r) for (const a of v) { if (!m.has(a.pkg)) m.set(a.pkg, { ...a, en: [] }); const x = m.get(a.pkg); x.en.push({ t, des: a.desactivada, tam: a.app + a.datos + a.cache }); if (a.abrible) { x.nombre = a.nombre; x.abrible = true; } }
       E.apps = [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, IDI));
     }
-    const f = E.filtro ??= { txt: '', tipo: 'mias' };
-    const cont = h('div', { class: 't lista' });
+    const f = E.filtro ??= { txt: '', tipo: 'mias', orden: 'tam' };
+    const marcadas = new Set(), peso = (a) => Math.max(...a.en.map((x) => x.tam)), quieta = (a) => a.en.every((x) => x.des);
+    const cont = h('div', { class: 't lista' }), pie = h('div', { class: 'quitar', hidden: true });
     const recargar = () => { E.apps = null; if (E.pag === 'apps') pintar(); };
-    const accion = (a, metodo, hecho, filtro) => (e) => ocupado(e.target, async () => { const r = await enTodas(a.en.filter(filtro || (() => true)).map((x) => x.t), (t) => llamar(metodo, t.serie, a.pkg), hecho); if (r.length && !['abrir', 'cerrar'].includes(metodo)) recargar(); });
+    const reactivar = (a) => (e) => ocupado(e.target, async () => { const r = await enTodas(a.en.filter((x) => x.des).map((x) => x.t), (t) => llamar('activar', t.serie, a.pkg), L('{0} reactivada', a.nombre)); if (r.length) recargar(); });
+    const TIPOS = [
+      ['mias', 'Instaladas por ti', 'Se desinstalan del todo, con sus datos', (a) => !a.sistema],
+      ['sobran', 'Recomendadas para quitar', 'Vienen de fábrica y casi nadie las necesita. Se desactivan y puedes recuperarlas', (a) => a.prescindible && !quieta(a)],
+      ['sistema', 'Todas las de fábrica', 'Se desactivan, no se borran. Si no sabes para qué sirve una, déjala', (a) => a.sistema && !quieta(a)],
+      ['des', 'Desactivadas', 'No funcionan ni gastan memoria. Puedes reactivarlas', (a) => a.en.some((x) => x.des)],
+    ];
+    const quitar = async (e) => {
+      const b = e.target, l = E.apps.filter((a) => marcadas.has(a.pkg)), nombres = (x) => x.map((a) => a.nombre).join(', ');
+      const fuera = l.filter((a) => !a.sistema), des = l.filter((a) => a.sistema), donde = sel.filter((t) => l.some((a) => a.en.some((x) => x.t.serie === t.serie)));
+      if (!await confirmar(l.length === 1 ? L('¿Quitar {0}?', l[0].nombre) : L('¿Quitar {0} apps?', l.length), [
+        fuera.length && h('div', { class: 'aviso' }, h('b', {}, 'Se desinstalan con todos sus datos'), h('div', {}, nombres(fuera)), h('div', { class: 'peq' }, 'No se puede deshacer desde aquí')),
+        des.length && h('div', { class: 'aviso' }, h('b', {}, 'Se desactivan'), h('div', {}, nombres(des)), h('div', { class: 'peq' }, 'Puedes recuperarlas en «Desactivadas»')),
+        h('div', { class: 'peq' }, L('En: {0}', donde.map(nombreT).join(', ')))].filter(Boolean), 'Quitar')) return;
+      ocupado(b, async () => {
+        await enTodas(donde, async (t) => {
+          const mal = [];
+          for (const a of l) if (a.en.some((x) => x.t.serie === t.serie && !x.des)) { try { await llamar(a.sistema ? 'desactivar' : 'desinstalar', t.serie, a.pkg); } catch (er) { mal.push(er.message); } }
+          if (mal.length) throw new Error(mal.join(' · '));
+        }, 'Apps quitadas');
+        recargar();
+      });
+    };
+    const barraPie = () => {
+      const l = E.apps.filter((a) => marcadas.has(a.pkg));
+      pie.hidden = !l.length;
+      pie.replaceChildren(h('b', {}, l.length === 1 ? '1 app marcada' : L('{0} apps marcadas', l.length)), h('span', { class: 'tenue' }, tam(l.reduce((n, a) => n + peso(a), 0))),
+        h('button', { class: 'b', onclick: () => { marcadas.clear(); dibuja(); } }, 'Desmarcar'), h('button', { class: 'b pri', onclick: quitar }, 'Quitar de la tele'));
+    };
+    const colores = ['#b3363f', '#3d74c9', '#2b8a62', '#8a5cd6', '#b8742a', '#25858f'];
+    const icono = (a) => { const img = (E.iconos ??= {})[a.pkg]; return h('div', { class: 'ico', style: img ? { backgroundImage: `url(${img})` } : { background: colores[[...a.pkg].reduce((n, c) => n + c.charCodeAt(0), 0) % 6] } }, !img && a.nombre[0].toUpperCase()); };
+    const fila = (a) => {
+      const des = a.en.some((x) => x.des), puede = !a.protegida && !quieta(a);
+      return h(puede ? 'label' : 'div', { class: 'item app' + (marcadas.has(a.pkg) ? ' on' : '') + (puede || des ? '' : ' fija') },
+        h('input', { type: 'checkbox', checked: marcadas.has(a.pkg), disabled: !puede, 'aria-label': a.nombre, onchange: (e) => { e.target.checked ? marcadas.add(a.pkg) : marcadas.delete(a.pkg); e.target.closest('.item').classList.toggle('on', e.target.checked); barraPie(); } }),
+        icono(a), h('div', { class: 'n' }, h('div', {}, a.nombre), h('div', { class: 'tenue peq', title: a.pkg }, a.motivo || a.pkg)),
+        sel.length > 1 && h('span', { class: 'et', title: a.en.map((x) => nombreT(x.t)).join(', ') }, L('{0} de {1} teles', a.en.length, sel.length)),
+        des ? h('span', { class: 'et a' }, 'Desactivada') : a.protegida ? h('span', { class: 'et', title: 'La tele la necesita para funcionar' }, 'Necesaria') : a.prescindible === 'opcional' && h('span', { class: 'et a' }, 'Opcional'),
+        h('span', { class: 'tam' }, peso(a) ? tam(peso(a)) : '—'),
+        des && h('button', { class: 'b mini', type: 'button', onclick: (e) => { e.preventDefault(); reactivar(a)(e); } }, 'Reactivar'),
+        h('button', { class: 'b mini', type: 'button', title: 'Más acciones', 'aria-label': 'Más acciones', onclick: (e) => { e.preventDefault(); masAcciones(a, recargar); } }, '⋯'));
+    };
+    const ayuda = h('p', { class: 'tenue' });
     const dibuja = () => {
-      const q = f.txt.toLowerCase();
-      const l = E.apps.filter((a) => (!q || a.nombre.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q)) && ({ mias: !a.sistema, sistema: a.sistema, des: a.en.some((x) => x.des), todas: true })[f.tipo]);
-      cont.replaceChildren(...(l.length ? l.map((a) => {
-        const act = a.en.some((x) => !x.des), des = a.en.some((x) => x.des);
-        return h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, a.nombre), h('div', { class: 'tenue peq' }, a.pkg)),
-          sel.length > 1 && h('span', { class: 'et', title: a.en.map((x) => nombreT(x.t)).join(', ') }, L('{0} de {1} teles', a.en.length, sel.length)),
-          des && h('span', { class: 'et a' }, 'Desactivada'), h('span', { class: 'tenue peq' }, tam(Math.max(...a.en.map((x) => x.tam)))),
-          act && (!a.sistema || a.abrible) && [h('button', { class: 'b mini', onclick: accion(a, 'abrir', 'Abierta', (x) => !x.des) }, 'Abrir'), h('button', { class: 'b mini', onclick: accion(a, 'cerrar', 'Cerrada') }, 'Cerrar')],
-          act && !a.protegida && h('button', { class: 'b mini', onclick: accion(a, 'desactivar', L('{0} desactivada', a.nombre), (x) => !x.des) }, 'Desactivar'),
-          des && h('button', { class: 'b mini', onclick: accion(a, 'activar', L('{0} reactivada', a.nombre), (x) => x.des) }, 'Reactivar'),
-          h('button', { class: 'b mini', title: 'Más acciones', 'aria-label': 'Más acciones', onclick: () => masAcciones(a, recargar) }, '⋯'),
-          !a.sistema && a.pkg !== 'app.renewyourtv.launcher' && h('button', { class: 'b mini', onclick: async (e) => { const ev = { target: e.target }; if (await confirmar(L('¿Desinstalar {0}?', a.nombre), L('Se quitará con todos sus datos de: {0}. No se puede deshacer desde aquí.', a.en.map((x) => nombreT(x.t)).join(', ')), 'Desinstalar')) accion(a, 'desinstalar', L('{0} desinstalada', a.nombre))(ev); } }, 'Desinstalar'));
-      }) : [vacio('No hay apps que coincidan.')]));
+      const q = f.txt.trim().toLowerCase(), T = TIPOS.find((x) => x[0] === f.tipo) || TIPOS[0];
+      ayuda.textContent = q ? tr('Buscando entre todas las apps') : tr(T[2]);
+      const l = E.apps.filter((a) => q ? a.nombre.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q) : T[3](a))
+        .sort((a, b) => (a.protegida - b.protegida) || (f.orden === 'tam' && peso(b) - peso(a)) || a.nombre.localeCompare(b.nombre, IDI));
+      cont.replaceChildren(...(l.length ? l.map(fila) : [vacio('No hay apps que coincidan.')]));
+      barraPie();
     };
     const instalar = async (l) => { for (const p of l) await enTodas(sel, (t) => llamar('instalar', t.serie, p), L('Instalada {0}', p.split(/[\\/]/).pop())); recargar(); };
     E.soltar = (l) => { aviso('Instalando…'); instalar(l); };
-    main.replaceChildren(cab('Aplicaciones', 'Cada acción se aplica a todas las teles elegidas que tengan la app. También puedes arrastrar aquí los APK', h('button', { class: 'b', onclick: recargar }, 'Actualizar'),
+    main.replaceChildren(cab('Aplicaciones', 'Marca las que no quieras y pulsa «Quitar de la tele». Para instalar, arrastra aquí los APK', h('button', { class: 'b', onclick: recargar }, 'Actualizar'),
       h('button', { class: 'b pri', onclick: (e) => ocupado(e.target, async () => instalar(await llamar('elegirApks'))) }, 'Instalar APK')),
-    h('div', { class: 'fila', style: { marginBottom: '14px' } }, h('input', { type: 'search', placeholder: 'Buscar app', 'aria-label': 'Buscar app', value: f.txt, oninput: (e) => { f.txt = e.target.value; dibuja(); } }),
-      [['mias', 'Instaladas por ti'], ['sistema', 'Del sistema'], ['des', 'Desactivadas'], ['todas', 'Todas']].map(([k, n]) => h('button', { class: 'chip' + (f.tipo === k ? ' on' : ''), onclick: (e) => { f.tipo = k; e.target.parentNode.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.target)); dibuja(); } }, n))), cont);
+    h('div', { class: 'fila', style: { marginBottom: '10px' } }, h('input', { type: 'search', placeholder: 'Buscar app', 'aria-label': 'Buscar app', value: f.txt, oninput: (e) => { f.txt = e.target.value; dibuja(); } }),
+      TIPOS.map(([k, n, , si]) => h('button', { class: 'chip' + (f.tipo === k ? ' on' : ''), onclick: (e) => { f.tipo = k; marcadas.clear(); e.target.parentNode.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.target)); dibuja(); } }, `${tr(n)} (${E.apps.filter(si).length})`)),
+      h('select', { 'aria-label': 'Orden', style: { marginLeft: 'auto' }, onchange: (e) => { f.orden = e.target.value; dibuja(); } }, [['tam', 'Más grandes primero'], ['nombre', 'Por nombre']].map(([v, n]) => h('option', { value: v, selected: f.orden === v }, n)))), ayuda, cont, pie);
     dibuja();
+    // Los iconos llegan después, sin hacer esperar a la lista; los da el lanzador instalado en la tele.
+    for (const t of sel) {
+      const l = E.apps.filter((a) => a.abrible && !(a.pkg in (E.iconos ??= {})) && a.en.some((x) => x.t.serie === t.serie)).map((a) => a.pkg);
+      if (l.length) Object.assign(E.iconos, await llamar('imagenes', t.serie, l).catch(() => ({})));
+      if (!vigente() || !E.apps) return;
+    }
+    for (const x of cont.querySelectorAll('.item.app')) { const a = E.apps.find((y) => y.pkg === x.querySelector('.n .peq').title); if (a && E.iconos?.[a.pkg]) x.querySelector('.ico').replaceWith(icono(a)); }
   },
 
   // ================================================================ Personalizar

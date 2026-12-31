@@ -128,8 +128,9 @@ const api = {
   ponerAjuste: (s, k, v) => T.ponerAjuste(s, k, v),
   renombrar: (s, n) => T.renombrar(s, n),
 
-  memoria: (s) => X.memoria(s),
-  cerrarTodo: (s) => X.cerrarTodo(s),
+  optimizable: (s) => X.optimizable(s),
+  optimizar: async (s, op) => X.optimizar(s, await idDe(s), op),
+  limitar: (s, p, si) => X.limitar(s, p, si),
   enlace: (s, u) => X.abrirEnlace(s, u),
   consola: (s, o) => X.consola(s, o),
   async grabar(s, seg) {

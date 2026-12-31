@@ -25,6 +25,9 @@ test('info y estados', async () => {
   a.equal(await T.conectar('10.0.0.13:5555'), 'sin-autorizar');
   a.equal(await T.conectar('10.0.0.99:5555'), 'desconectada');
 });
+test('captura aunque la tele escriba texto antes de la imagen', async () => {
+  const b = await T.captura(X); a.equal(b.readUInt32BE(0), 0x89504e47); a.ok(b.equals(require('fs').readFileSync(require('path').join(__dirname, '../ui/icono.png'))));
+});
 test('detecta un lanzador antiguo aunque ya sea el inicio', async () => {
   for (const [v, r] of [['2.4', false], [T.VERSION_LANZADOR, true], ['2.99', true]]) { cambia((e) => { e[X].apps['app.renewyourtv.launcher'].v = v; }); a.equal((await T.info(X)).lanzadorAlDia, r, v); }
   a.equal((await T.info(M)).lanzadorAlDia, false);
@@ -95,9 +98,25 @@ test('apps: paquete dividido, copia y datos', async () => {
   await Ex.copiarApk(X, 'org.xbmc.kodi', dir); a.ok(fs.existsSync(path.join(dir, 'org.xbmc.kodi.apk')));
   await Ex.borrarDatos(X, 'org.xbmc.kodi'); await a.rejects(Ex.borrarDatos(X, 'com.android.systemui'));
 });
+test('optimizar: propone, libera, limita y se puede quitar el límite', async () => {
+  const o = await Ex.optimizable(X);
+  a.deepEqual(o.sobran.map((x) => [x.pkg, x.segura]), [['com.miui.tv.analytics', true], ['com.google.android.marvin.talkback', false]]);
+  a.deepEqual(o.limitables.map((x) => x.pkg), ['com.stremio.one']); // Kodi está en pantalla y el sistema es necesario
+  const r = await Ex.optimizar(X, 'XIAOMI1', { cerrar: true, desactivar: ['com.miui.tv.analytics', 'com.android.systemui'], limitar: ['com.stremio.one'] });
+  a.equal(r.liberado, 200000 * 1024); a.equal(r.hechas.length, 3); a.equal(r.errores.length, 1);
+  a.ok(datos.todo.desactivadas.XIAOMI1['com.miui.tv.analytics']); a.equal(leer()[X].apps['com.miui.tv.analytics'].des, true);
+  const d = await Ex.optimizable(X); a.deepEqual(d.limitadas.map((x) => x.pkg), ['com.stremio.one']); a.equal(d.limitables.length, 0);
+  await Ex.limitar(X, 'com.stremio.one', false); a.equal((await Ex.optimizable(X)).limitadas.length, 0);
+  await a.rejects(Ex.limitar(X, 'com.mediatek.tvinput', true)); cambia((e) => { e[X].sinLimites = true; }); await a.rejects(Ex.limitar(X, 'com.stremio.one', true));
+});
+test('optimizar no toca el inicio ni las apps que atienden al mando', async () => {
+  cambia((e) => { e[X].set.enabled_accessibility_services = 'com.stremio.one/.Teclas'; });
+  const o = await Ex.optimizable(X); a.ok(o.enUso.includes('com.stremio.one')); a.equal(o.limitables.length, 0);
+  cambia((e) => { e[X].props['ro.build.version.sdk'] = '25'; e[X].set.enabled_accessibility_services = ''; }); a.equal((await Ex.optimizable(X)).limitables.length, 0);
+});
 test('memoria y enlaces', async () => {
   const m = await Ex.memoria(X);
-  a.equal(m.carga, 38); a.equal(m.procesos.find((p) => p.pkg === 'com.stremio.one').bytes, 200500 * 1024); a.equal(m.procesos.length, 3);
+  a.equal(m.carga, 38); a.equal(m.procesos.find((p) => p.pkg === 'com.stremio.one').bytes, 200500 * 1024); a.equal(m.procesos.length, 6);
   await Ex.abrirEnlace(X, 'https://ejemplo.org/a?b=1&c=2');
   for (const u of ['https://noexiste.org', 'file:///data', 'hola']) await a.rejects(Ex.abrirEnlace(X, u));
 });

@@ -11,9 +11,9 @@ Desktop app to **clean, customize and control** every Android TV and Google TV o
 | | |
 |---|---|
 | **My TVs** | Finds them on the network and shows storage, memory and status |
+| **Optimize** | Measures RAM and frees it: closes apps, disables the ones you don’t need or stops them from running in the background |
 | **Cleanup** | Clears cache, closes background apps, disables unneeded apps and moves forgotten files to the PC |
-| **Apps** | Installs APK, APKS, XAPK and APKM; opens, closes, disables, uninstalls, backs up or clears data, on several TVs at once |
-| **Performance** | Shows what is using memory, with a button to free it |
+| **Apps** | Installs APK, APKS, XAPK and APKM; tick the ones you don’t want and remove them in one go, on several TVs; also opens, closes, backs up or clears data |
 | **Files** | Browse the TV and its USB drives; send, download and delete |
 | **Customize** | Installs RenewYourTV Launcher, an ad-free home screen, and changes colors, wallpaper, clock, cards and favorites with a live preview |
 | **Remote** | Control from the PC keyboard, live screen, screenshots, recording and link opening |

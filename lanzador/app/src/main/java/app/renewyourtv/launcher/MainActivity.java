@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "lanzador";
     private static final String KEY_FAVS = "favoritas";
     private static final String KEY_INIT = "iniciado";
+    private static final String KEY_ULTIMA = "ultima_entrada";
     // App elegida desde el PC para ver la tele y las entradas, y extra con el que recibe la entrada.
     static final String KEY_APP_TV = "app_tv", KEY_APP_TV_EXTRA = "app_tv_extra";
 
@@ -105,6 +106,9 @@ public class MainActivity extends Activity {
     private TextView btnApps;
     private View topBar, dockView;
     private LinearLayout entradaBox;
+    private TextView btnEntrada;
+    private FrameLayout inputsPanel;
+    private GridLayout inputsGrid;
     private final android.os.Handler handler = new android.os.Handler();
     private TvInputManager.TvInputCallback tvCallback;
     private final Runnable checkInputs = this::updateEntrada;
@@ -136,9 +140,9 @@ public class MainActivity extends Activity {
             TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
             if (tim != null) {
                 tvCallback = new TvInputManager.TvInputCallback() {
-                    @Override public void onInputAdded(String id) { updateEntrada(); }
-                    @Override public void onInputRemoved(String id) { updateEntrada(); }
-                    @Override public void onInputStateChanged(String id, int st) { updateEntrada(); }
+                    @Override public void onInputAdded(String id) { updateEntrada(); refrescarEntradas(); }
+                    @Override public void onInputRemoved(String id) { updateEntrada(); refrescarEntradas(); }
+                    @Override public void onInputStateChanged(String id, int st) { updateEntrada(); refrescarEntradas(); }
                 };
                 tim.registerCallback(tvCallback, handler);
             }
@@ -182,14 +186,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        // Pulsar "Inicio" estando ya en el lanzador cierra el panel de apps.
+        // Pulsar "Inicio" estando ya en el lanzador cierra el panel abierto.
         hideAppsPanel();
+        hideInputsPanel();
     }
 
     @Override
     public void onBackPressed() {
         // Un lanzador no se cierra con Atrás.
         if (appsPanel.getVisibility() == View.VISIBLE) hideAppsPanel();
+        else hideInputsPanel();
     }
 
     @Override
@@ -278,7 +284,7 @@ public class MainActivity extends Activity {
         entradaBox = new LinearLayout(this);
         entradaBox.setOrientation(LinearLayout.HORIZONTAL);
         entradaBox.setClipChildren(false);
-        TextView btnEntrada = pillButton(getString(R.string.btn_entrada));
+        btnEntrada = pillButton(getString(R.string.btn_entrada));
         btnEntrada.setOnClickListener(v -> showInputs());
         entradaBox.addView(btnEntrada);
         entradaBox.addView(new View(this), new LinearLayout.LayoutParams(dp(14), 1));
@@ -391,6 +397,47 @@ public class MainActivity extends Activity {
 
         appsPanel.addView(panelCol);
         root.addView(appsPanel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // --- Panel "Entradas" (antena, HDMI, AV...)
+        inputsPanel = new FrameLayout(this);
+        inputsPanel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{cfg.c2, mezclaNegro(cfg.c2), 0xFF000000}));
+        inputsPanel.setClickable(true);
+        inputsPanel.setFocusable(false);
+        inputsPanel.setElevation(dp(40));
+        inputsPanel.setVisibility(View.GONE);
+
+        LinearLayout inCol = new LinearLayout(this);
+        inCol.setOrientation(LinearLayout.VERTICAL);
+        inCol.setGravity(Gravity.CENTER);
+        inCol.setClipChildren(false);
+
+        TextView inTit = new TextView(this);
+        inTit.setText(R.string.entradas);
+        inTit.setTextColor(Color.WHITE);
+        inTit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        inTit.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        inCol.addView(inTit, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView inSub = new TextView(this);
+        inSub.setText(R.string.entradas_ayuda);
+        inSub.setTextColor(0x99FFFFFF);
+        inSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        inSub.setPadding(0, dp(2), 0, dp(14));
+        inCol.addView(inSub, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        inputsGrid = new GridLayout(this);
+        inputsGrid.setClipChildren(false);
+        inputsGrid.setClipToPadding(false);
+        inCol.addView(inputsGrid, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        inputsPanel.addView(inCol, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(inputsPanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         return root;
@@ -553,7 +600,7 @@ public class MainActivity extends Activity {
         }
         rowHint.setVisibility(row.getChildCount() == 0 ? View.VISIBLE : View.GONE);
 
-        if (appsPanel.getVisibility() != View.VISIBLE) {
+        if (appsPanel.getVisibility() != View.VISIBLE && inputsPanel.getVisibility() != View.VISIBLE) {
             if (toFocus == null && row.getChildCount() > 0
                     && (focused == null || focused.getParent() == row)) toFocus = row.getChildAt(0);
             if (toFocus != null) toFocus.requestFocus();
@@ -714,32 +761,228 @@ public class MainActivity extends Activity {
         return c == null ? i.getId() : c.toString();
     }
 
+    /** Sintonizadores a mostrar: los de antena, sin los canales por internet que algunas marcas publican como entrada. */
+    private void limpiarSintonizadores(List<TvInputInfo> l) {
+        boolean antena = false;
+        for (TvInputInfo i : l) if (esAntena(i)) antena = true;
+        if (!antena) return;
+        for (int k = l.size() - 1; k >= 0; k--)
+            if (l.get(k).getType() == TvInputInfo.TYPE_TUNER && !esAntena(l.get(k))) l.remove(k);
+        if (appTv() == null) return;
+        // La app de TV elegida se encarga de la antena: basta una tarjeta, mejor la digital.
+        TvInputInfo buena = null;
+        for (TvInputInfo i : l)
+            if (i.getType() == TvInputInfo.TYPE_TUNER && (buena == null || (esAnalogica(buena) && !esAnalogica(i)))) buena = i;
+        for (int k = l.size() - 1; k >= 0; k--)
+            if (l.get(k).getType() == TvInputInfo.TYPE_TUNER && l.get(k) != buena) l.remove(k);
+    }
+
+    /** Las entradas físicas de la tele terminan en HW y su número. */
+    private static boolean esAntena(TvInputInfo i) {
+        return i.getType() == TvInputInfo.TYPE_TUNER && i.getId().matches(".*/HW\\d+");
+    }
+
+    private boolean esAnalogica(TvInputInfo i) {
+        String n = inputName(i).toLowerCase(Locale.ROOT);
+        return n.contains("atv") || n.contains("anal");
+    }
+
+    private String nombreVisible(TvInputInfo i) {
+        if (!esAntena(i)) return inputName(i);
+        if (esAnalogica(i)) return getString(R.string.tv_analogica);
+        return getString(R.string.tdt);
+    }
+
     private void showInputs() {
-        final List<TvInputInfo> inputs = getTvInputs();
-        if (inputs.isEmpty()) {
+        if (!renderInputs(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_ULTIMA, null))) {
             Toast.makeText(this, R.string.entradas_cargando, Toast.LENGTH_SHORT).show();
             openTvApp();
             return;
         }
+        inputsPanel.setVisibility(View.VISIBLE);
+        topBar.setVisibility(View.INVISIBLE);
+        dockView.setVisibility(View.INVISIBLE);
+        inputsPanel.setAlpha(0f);
+        inputsPanel.setTranslationY(dp(24));
+        inputsPanel.animate().alpha(1f).translationY(0).setDuration(180).start();
+        enfocarEntrada(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_ULTIMA, null));
+    }
+
+    private void hideInputsPanel() {
+        if (inputsPanel == null || inputsPanel.getVisibility() != View.VISIBLE) return;
+        inputsPanel.setVisibility(View.GONE);
+        topBar.setVisibility(View.VISIBLE);
+        dockView.setVisibility(View.VISIBLE);
+        btnEntrada.requestFocus();
+    }
+
+    private void enfocarEntrada(String id) {
+        View f = inputsGrid.getChildAt(0);
+        for (int k = 0; k < inputsGrid.getChildCount(); k++)
+            if (inputsGrid.getChildAt(k).getTag().equals(id)) f = inputsGrid.getChildAt(k);
+        if (f != null) f.requestFocus();
+    }
+
+    /** Una entrada se ha conectado o apagado con el panel abierto: actualizar sin perder el foco. */
+    private void refrescarEntradas() {
+        if (inputsPanel == null || inputsPanel.getVisibility() != View.VISIBLE) return;
+        View v = getCurrentFocus();
+        String id = v != null && v.getParent() == inputsGrid ? (String) v.getTag() : null;
+        if (renderInputs(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_ULTIMA, null))) enfocarEntrada(id);
+        else hideInputsPanel();
+    }
+
+    /** Dibuja una tarjeta por entrada. Devuelve false si no hay ninguna. */
+    private boolean renderInputs(String ultima) {
+        List<TvInputInfo> inputs = getTvInputs();
+        limpiarSintonizadores(inputs);
+        if (inputs.isEmpty()) return false;
         TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
-        String[] names = new String[inputs.size()];
-        for (int k = 0; k < inputs.size(); k++) {
-            TvInputInfo i = inputs.get(k);
-            String n = inputName(i);
-            if (i.getType() == TvInputInfo.TYPE_TUNER && !n.toLowerCase(Locale.ROOT).contains("tdt")
-                    && !n.toLowerCase(Locale.ROOT).contains("tv")) n = "TV · " + n;
-            if (Build.VERSION.SDK_INT >= 24 && tim != null && i.isPassthroughInput()) {
-                try {
-                    if (tim.getInputState(i.getId()) == TvInputManager.INPUT_STATE_DISCONNECTED)
-                        n += "   " + getString(R.string.sin_conectar);
-                } catch (Exception ignored) { }
+        // Nombre del aparato HDMI-CEC conectado a cada entrada
+        Map<String, String> cec = new LinkedHashMap<>();
+        try {
+            for (TvInputInfo i : tim.getTvInputList())
+                if (i.getParentId() != null && i.getType() == TvInputInfo.TYPE_HDMI) cec.put(i.getParentId(), inputName(i));
+        } catch (Exception ignored) { }
+
+        int n = inputs.size(), cols = n <= 4 ? n : n <= 6 ? 3 : 4;
+        float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        int w = (int) Math.min(230, (wDp - 2 * 56) / cols - 24), h = Math.round(w * 0.62f);
+        inputsGrid.removeAllViews();
+        inputsGrid.setColumnCount(cols);
+        for (TvInputInfo i : inputs) {
+            int estado = TvInputManager.INPUT_STATE_CONNECTED;
+            if (Build.VERSION.SDK_INT >= 24 && i.isPassthroughInput()) {
+                try { estado = tim.getInputState(i.getId()); } catch (Exception ignored) { }
             }
-            names[k] = n;
+            View c = makeInputCard(i, estado, cec.get(i.getId()), i.getId().equals(ultima), h);
+            c.setId(View.generateViewId());
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = dp(w);
+            lp.height = dp(h);
+            lp.setMargins(dp(12), dp(12), dp(12), dp(12));
+            inputsGrid.addView(c, lp);
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.entrada)
-                .setItems(names, (d, which) -> switchInput(inputs.get(which)))
-                .show();
+        // Flechas fijas por cuadrícula: el buscador de foco del sistema se confunde con el zoom.
+        for (int k = 0; k < n; k++) {
+            View c = inputsGrid.getChildAt(k);
+            int col = k % cols;
+            c.setNextFocusLeftId(inputsGrid.getChildAt(col > 0 ? k - 1 : k).getId());
+            c.setNextFocusRightId(inputsGrid.getChildAt(col < cols - 1 && k + 1 < n ? k + 1 : k).getId());
+            c.setNextFocusUpId(inputsGrid.getChildAt(k >= cols ? k - cols : k).getId());
+            c.setNextFocusDownId(inputsGrid.getChildAt(k + cols < n ? k + cols : (n - 1) / cols > k / cols ? n - 1 : k).getId());
+        }
+        return true;
+    }
+
+    private static int puerto(TvInputInfo i) {
+        switch (i.getType()) {
+            case TvInputInfo.TYPE_TUNER: return PortDrawable.ANTENA;
+            case TvInputInfo.TYPE_HDMI:
+            case TvInputInfo.TYPE_DVI:
+            case TvInputInfo.TYPE_DISPLAY_PORT: return PortDrawable.HDMI;
+            case TvInputInfo.TYPE_COMPOSITE:
+            case TvInputInfo.TYPE_SVIDEO: return PortDrawable.AV;
+            case TvInputInfo.TYPE_COMPONENT: return PortDrawable.COMPONENTE;
+            case TvInputInfo.TYPE_VGA: return PortDrawable.VGA;
+            case TvInputInfo.TYPE_SCART: return PortDrawable.SCART;
+            default: return PortDrawable.OTRO;
+        }
+    }
+
+    private GradientDrawable fondoTarjeta(int a, int b, int borde) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{a, b});
+        g.setCornerRadius(dp(20));
+        g.setStroke(dp(borde == cfg.borde ? 3 : 1), borde);
+        return g;
+    }
+
+    private View makeInputCard(final TvInputInfo i, int estado, String aparato, boolean ultima, int h) {
+        boolean suelta = estado == TvInputManager.INPUT_STATE_DISCONNECTED;
+        boolean reposo = estado == TvInputManager.INPUT_STATE_CONNECTED_STANDBY;
+        final FrameLayout card = new FrameLayout(this);
+        card.setTag(i.getId());
+        card.setFocusable(true);
+        card.setClickable(true);
+        final GradientDrawable normal = fondoTarjeta(0x30FFFFFF, 0x12FFFFFF, 0x26FFFFFF);
+        final GradientDrawable enfocada = fondoTarjeta(aclarar(cfg.c1), cfg.c1, cfg.borde);
+        card.setBackground(normal);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(18), dp(14), dp(18), dp(14));
+        col.setAlpha(suelta ? 0.55f : 1f);
+
+        ImageView port = new ImageView(this);
+        port.setImageDrawable(new PortDrawable(puerto(i)));
+        int ph = h * 38 / 100;
+        col.addView(port, new LinearLayout.LayoutParams(dp(ph * 200 / 120), dp(ph)));
+        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        TextView t = new TextView(this);
+        t.setText(nombreVisible(i));
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(t);
+
+        String texto;
+        int punto = 0x80FFFFFF;
+        if (i.getType() == TvInputInfo.TYPE_TUNER) { punto = 0xFF4ADE80; texto = getString(R.string.television); }
+        else if (suelta) texto = getString(R.string.sin_conectar);
+        else if (reposo && aparato == null) texto = getString(R.string.sin_senal);
+        else if (reposo) { punto = 0xFFFACC15; texto = getString(R.string.en_reposo, aparato); }
+        else { punto = 0xFF4ADE80; texto = aparato != null ? aparato : getString(R.string.conectado); }
+
+        LinearLayout est = new LinearLayout(this);
+        est.setGravity(Gravity.CENTER_VERTICAL);
+        View dot = new View(this);
+        GradientDrawable dd = new GradientDrawable();
+        dd.setShape(GradientDrawable.OVAL);
+        dd.setColor(punto);
+        dot.setBackground(dd);
+        est.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        TextView et = new TextView(this);
+        et.setText(texto);
+        et.setTextColor(0xCCFFFFFF);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        et.setSingleLine(true);
+        et.setEllipsize(TextUtils.TruncateAt.END);
+        et.setPadding(dp(7), 0, 0, 0);
+        est.addView(et);
+        col.addView(est);
+        card.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        if (ultima) {
+            TextView badge = new TextView(this);
+            badge.setText(R.string.ultima);
+            badge.setTextColor(Color.BLACK);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            badge.setTypeface(Typeface.DEFAULT_BOLD);
+            badge.setPadding(dp(8), dp(3), dp(8), dp(3));
+            GradientDrawable bb = new GradientDrawable();
+            bb.setCornerRadius(dp(20));
+            bb.setColor(0xE6FFFFFF);
+            badge.setBackground(bb);
+            FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+            blp.setMargins(0, dp(14), dp(14), 0);
+            card.addView(badge, blp);
+        }
+
+        card.setOnFocusChangeListener((v, has) -> {
+            card.setBackground(has ? enfocada : normal);
+            v.animate().scaleX(has ? 1.07f : 1f).scaleY(has ? 1.07f : 1f).setDuration(150).start();
+        });
+        card.setOnClickListener(v -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_ULTIMA, i.getId()).apply();
+            hideInputsPanel();
+            switchInput(i);
+        });
+        return card;
     }
 
     /** App de TV elegida, o null si no hay o ya no está instalada. */
@@ -790,6 +1033,10 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, R.string.no_abre, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private static int aclarar(int c) {
+        return Color.rgb((Color.red(c) * 7 + 255 * 3) / 10, (Color.green(c) * 7 + 255 * 3) / 10, (Color.blue(c) * 7 + 255 * 3) / 10);
     }
 
     private static int mezclaNegro(int c) {
