@@ -29,9 +29,9 @@ Desktop app to **clean, customize and control** every Android TV and Google TV o
 
 Download the latest version from **Releases**:
 
-- **Windows:** `instalador.exe`, or the `.zip` to run without installing. It isn’t signed, so Windows may warn you: “More info” > “Run anyway”.
-- **macOS:** `.dmg`. The first time, allow it in System Settings > Privacy & Security.
-- **Linux:** `.AppImage` or `.tar.gz`.
+- **Windows:** `Windows-Installer.exe`, or `Windows-Portable.zip` to run without installing. It isn’t signed, so Windows may warn you: “More info” > “Run anyway”.
+- **macOS:** `macOS-Apple-Silicon-Installer.dmg` (M1 chip or later) or `macOS-Intel-Installer.dmg`. The first time, allow it in System Settings > Privacy & Security.
+- **Linux:** `Linux-Portable.AppImage` (single file) or `Linux-Portable.tar.gz` (compressed folder). Neither needs installing.
 
 **Portable mode:** create a folder called `datos` next to the program and everything is stored there.
 

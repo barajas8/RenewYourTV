@@ -1,7 +1,7 @@
 {
   "name": "renewyourtv",
   "productName": "RenewYourTV",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Limpia, personaliza y controla las Android TV y Google TV de tu red",
   "main": "main.js",
   "private": true,
@@ -57,18 +57,18 @@
         "to": "RenewYourTVLauncher.apk"
       }
     ],
-    "artifactName": "RenewYourTV-${version}-${os}-${arch}.${ext}",
     "win": {
       "target": [
         "nsis",
         "zip"
       ],
-      "icon": "recursos/icon.ico"
+      "icon": "recursos/icon.ico",
+      "artifactName": "RenewYourTV-${version}-Windows-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "RenewYourTV-${version}-instalador.${ext}"
+      "artifactName": "RenewYourTV-${version}-Windows-Installer.${ext}"
     },
     "mac": {
       "target": [
@@ -83,7 +83,8 @@
       "category": "public.app-category.utilities",
       "identity": "-",
       "hardenedRuntime": false,
-      "icon": "recursos/icon.png"
+      "icon": "recursos/icon.png",
+      "artifactName": "RenewYourTV-${version}-macOS-${arch}-Installer.${ext}"
     },
     "linux": {
       "target": [
@@ -91,7 +92,8 @@
         "tar.gz"
       ],
       "category": "Utility",
-      "icon": "recursos/icon.png"
+      "icon": "recursos/icon.png",
+      "artifactName": "RenewYourTV-${version}-Linux-Portable.${ext}"
     }
   }
 }

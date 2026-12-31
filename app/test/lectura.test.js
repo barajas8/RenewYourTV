@@ -68,7 +68,7 @@ test('todas las traducciones están completas', () => {
 test('versiones: comparar y avisar solo si hay instalador', () => {
   const N = require('../src/novedad');
   for (const [x, y, r] of [['2.5', '2.6', true], ['2.9', '2.10', true], ['2.10', '2.9', false], ['1.3.0', 'v1.3', false], [undefined, '1.0', true]]) a.equal(N.anterior(x, y), r, `${x} ${y}`);
-  const r = { tag_name: 'v1.4.0', assets: [{ name: 'RenewYourTV-1.4.0-instalador.exe' }] };
+  const r = { tag_name: 'v1.4.0', assets: [{ name: 'RenewYourTV-1.4.0-Windows-Installer.exe' }] };
   a.deepEqual(N.elegir(r, '1.3.0', 'win32'), { version: '1.4.0' }); a.equal(N.elegir(r, '1.3.0', 'darwin'), null); a.equal(N.elegir(r, '1.4.0', 'win32'), null);
   a.equal(N.elegir({ ...r, prerelease: true }, '1.3.0', 'win32'), null); a.equal(N.elegir({ message: 'Not Found' }, '1.3.0', 'win32'), null);
 });

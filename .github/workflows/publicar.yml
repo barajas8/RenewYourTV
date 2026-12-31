@@ -35,6 +35,8 @@ jobs:
       - run: npm run dist
       - run: |
           shopt -s nullglob
+          for f in dist/*-macOS-x64-*.dmg; do mv "$f" "${f/macOS-x64/macOS-Intel}"; done
+          for f in dist/*-macOS-arm64-*.dmg; do mv "$f" "${f/macOS-arm64/macOS-Apple-Silicon}"; done
           gh release upload "$TAG" dist/*.exe dist/*.zip dist/*.dmg dist/*.AppImage dist/*.tar.gz --clobber
         env:
           TAG: ${{ github.ref_name }}

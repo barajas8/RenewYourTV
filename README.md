@@ -29,9 +29,9 @@ Programa de PC para **limpiar, personalizar y controlar** todas las Android TV y
 
 Descarga la última versión en **Releases**:
 
-- **Windows:** `instalador.exe`, o el `.zip` para usarlo sin instalar. Como no está firmado, Windows puede avisar: «Más información» > «Ejecutar de todas formas».
-- **macOS:** `.dmg`. La primera vez, autorízalo en Ajustes del Sistema > Privacidad y seguridad.
-- **Linux:** `.AppImage` o `.tar.gz`.
+- **Windows:** `Windows-Installer.exe`, o `Windows-Portable.zip` para usarlo sin instalar. Como no está firmado, Windows puede avisar: «Más información» > «Ejecutar de todas formas».
+- **macOS:** `macOS-Apple-Silicon-Installer.dmg` (chip M1 o posterior) o `macOS-Intel-Installer.dmg`. La primera vez, autorízalo en Ajustes del Sistema > Privacidad y seguridad.
+- **Linux:** `Linux-Portable.AppImage` (un solo archivo) o `Linux-Portable.tar.gz` (carpeta comprimida). Ninguno necesita instalación.
 
 **Modo portátil:** crea una carpeta `datos` junto al programa y todo se guardará ahí.
 
