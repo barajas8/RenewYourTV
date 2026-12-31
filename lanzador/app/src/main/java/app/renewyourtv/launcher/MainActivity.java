@@ -1,7 +1,7 @@
 package app.renewyourtv.launcher;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -30,6 +30,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
@@ -646,45 +648,139 @@ public class MainActivity extends Activity {
     }
 
     private void showOptions(final String pkg, final boolean inRow) {
-        App a = apps.get(pkg);
+        final App a = apps.get(pkg);
         if (a == null) return;
-        final List<String> opts = new ArrayList<>();
-        if (inRow) {
-            opts.add(getString(R.string.mover_izq));
-            opts.add(getString(R.string.mover_der));
-            opts.add(getString(R.string.quitar));
-        } else {
-            opts.add(getString(R.string.anadir));
-        }
-        opts.add(getString(R.string.info_app));
+        final Dialog d = new Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(18), dp(16), dp(14));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{mezclaNegro(cfg.c1), 0xFF101014});
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), 0x33FFFFFF);
+        panel.setBackground(bg);
 
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(a.label)
-                .setItems(opts.toArray(new String[0]), (d, which) -> {
-                    String o = opts.get(which);
-                    int idx = favs.indexOf(pkg);
-                    if (o.equals(getString(R.string.mover_izq)) && idx > 0) {
-                        Collections.swap(favs, idx, idx - 1);
-                    } else if (o.equals(getString(R.string.mover_der)) && idx >= 0 && idx < favs.size() - 1) {
-                        Collections.swap(favs, idx, idx + 1);
-                    } else if (o.equals(getString(R.string.quitar))) {
-                        favs.remove(pkg);
-                    } else if (o.equals(getString(R.string.anadir))) {
-                        if (!favs.contains(pkg)) favs.add(pkg);
-                        Toast.makeText(this, getString(R.string.anadida, a.label), Toast.LENGTH_SHORT).show();
-                    } else if (o.equals(getString(R.string.info_app))) {
-                        safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:" + pkg)));
-                        return;
-                    }
-                    saveFavs();
-                    renderRow();
-                    renderGrid();
-                    if (inRow) focusRowPkg(pkg);
-                    else if (appsPanel.getVisibility() == View.VISIBLE && grid.getChildCount() > 0)
-                        grid.getChildAt(0).requestFocus();
-                })
-                .show();
+        // Cabecera: imagen y nombre de la app
+        LinearLayout cab = new LinearLayout(this);
+        cab.setGravity(Gravity.CENTER_VERTICAL);
+        cab.setPadding(dp(6), 0, dp(6), dp(14));
+        ImageView foto = new ImageView(this);
+        Drawable img = a.banner != null ? a.banner : a.icon;
+        // Copia propia: la tarjeta de detrás usa la misma imagen con otro tamaño.
+        if (img != null && img.getConstantState() != null) img = img.getConstantState().newDrawable(getResources());
+        foto.setImageDrawable(img);
+        foto.setScaleType(a.banner != null ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable marco = new GradientDrawable();
+        marco.setCornerRadius(dp(10));
+        marco.setColor(0x22FFFFFF);
+        foto.setBackground(marco);
+        foto.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+        foto.setClipToOutline(true);
+        cab.addView(foto, new LinearLayout.LayoutParams(dp(a.banner != null ? 92 : 52), dp(52)));
+        TextView nombre = new TextView(this);
+        nombre.setText(a.label);
+        nombre.setTextColor(Color.WHITE);
+        nombre.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        nombre.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        nombre.setMaxLines(2);
+        nombre.setEllipsize(TextUtils.TruncateAt.END);
+        nombre.setPadding(dp(14), 0, 0, 0);
+        cab.addView(nombre, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        panel.addView(cab);
+
+        opcion(panel, R.string.abrir, () -> { d.dismiss(); launch(pkg); });
+        if (inRow) {
+            // Mover deja el menú abierto para colocarla de una vez.
+            opcion(panel, R.string.mover_izq, () -> mover(pkg, -1));
+            opcion(panel, R.string.mover_der, () -> mover(pkg, 1));
+            opcion(panel, R.string.quitar, () -> { d.dismiss(); favs.remove(pkg); guardarFila(pkg, true); });
+        } else {
+            opcion(panel, R.string.anadir, () -> {
+                d.dismiss();
+                if (!favs.contains(pkg)) favs.add(pkg);
+                Toast.makeText(this, getString(R.string.anadida, a.label), Toast.LENGTH_SHORT).show();
+                guardarFila(pkg, false);
+            });
+        }
+        opcion(panel, R.string.info_app, () -> {
+            d.dismiss();
+            safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+        });
+
+        d.setContentView(panel);
+        d.setCanceledOnTouchOutside(true);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(dp(380), ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.CENTER);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setDimAmount(0.65f);
+        }
+        d.show();
+        panel.getChildAt(1).requestFocus();
+        panel.setAlpha(0f);
+        panel.setTranslationY(dp(16));
+        panel.animate().alpha(1f).translationY(0).setDuration(160).start();
+    }
+
+    /** Fila del menú: símbolo en un círculo y texto. En los textos van separados por dos espacios. */
+    private void opcion(LinearLayout panel, int texto, final Runnable accion) {
+        String[] t = getString(texto).split("\\s{2,}", 2);
+        final LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        f.setPadding(dp(8), dp(7), dp(14), dp(7));
+        f.setFocusable(true);
+        f.setClickable(true);
+        final GradientDrawable sel = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{aclarar(cfg.c1), cfg.c1});
+        sel.setCornerRadius(dp(14));
+        sel.setStroke(dp(2), cfg.borde);
+
+        TextView ic = new TextView(this);
+        ic.setText(t.length > 1 ? t[0] : "•");
+        ic.setTextColor(Color.WHITE);
+        ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        ic.setGravity(Gravity.CENTER);
+        ic.setIncludeFontPadding(false);
+        GradientDrawable c = new GradientDrawable();
+        c.setShape(GradientDrawable.OVAL);
+        c.setColor(0x26FFFFFF);
+        ic.setBackground(c);
+        f.addView(ic, new LinearLayout.LayoutParams(dp(32), dp(32)));
+
+        TextView tx = new TextView(this);
+        tx.setText(t[t.length - 1]);
+        tx.setTextColor(Color.WHITE);
+        tx.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        tx.setPadding(dp(14), 0, 0, 0);
+        f.addView(tx);
+
+        f.setOnFocusChangeListener((v, has) -> v.setBackground(has ? sel : null));
+        f.setOnClickListener(v -> accion.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(4);
+        panel.addView(f, lp);
+    }
+
+    private void mover(String pkg, int paso) {
+        int i = favs.indexOf(pkg), j = i + paso;
+        // Las desinstaladas se recuerdan pero no se ven: saltarlas para que el cambio se note.
+        while (j >= 0 && j < favs.size() && !apps.containsKey(favs.get(j))) j += paso;
+        if (i < 0 || j < 0 || j >= favs.size()) return;
+        favs.remove(i);
+        favs.add(j, pkg);
+        guardarFila(pkg, true);
+    }
+
+    private void guardarFila(String pkg, boolean inRow) {
+        saveFavs();
+        renderRow();
+        renderGrid();
+        if (inRow) focusRowPkg(pkg);
+        else if (appsPanel.getVisibility() == View.VISIBLE && grid.getChildCount() > 0)
+            grid.getChildAt(0).requestFocus();
     }
 
     private void focusRowPkg(String pkg) {

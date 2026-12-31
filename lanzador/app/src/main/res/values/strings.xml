@@ -8,8 +8,8 @@
     <string name="fila_vacia">Empty row · Open “Apps” and hold OK on an app to add it here</string>
     <string name="apps_ayuda">Hold OK on an app to add it to the home row</string>
     <string name="todas_en_fila">All your apps are on the home row.</string>
-    <string name="mover_izq">◀  Move left</string>
-    <string name="mover_der">▶  Move right</string>
+    <string name="mover_izq">←  Move left</string>
+    <string name="mover_der">→  Move right</string>
     <string name="quitar">✕  Remove from row</string>
     <string name="anadir">★  Add to home row</string>
     <string name="info_app">ⓘ  App info</string>
@@ -30,4 +30,5 @@
     <string name="sin_senal">No signal</string>
     <string name="en_reposo">%1$s · standby</string>
     <string name="ultima">LAST</string>
+    <string name="abrir">▷  Open</string>
 </resources>

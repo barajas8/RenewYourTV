@@ -26,7 +26,7 @@ module.exports = (v, app) => {
       const filas = (n) => espera("document.querySelectorAll('main .item').length>1", n);
       await ir('limpieza'); await clic(L('Analizar')); await espera("document.querySelectorAll('.t').length===3", 'análisis'); await foto('2-limpieza');
       await clic(L('Limpiar')); await dialogo('confirmar'); await foto('3-confirmar'); await acepta(); await espera("document.querySelector('.grande')", 'fin'); await foto('4-limpio');
-      await ir('apps'); await filas('apps'); await foto('5-apps');
+      await ir('apps'); await filas('apps'); await espera("[...document.querySelectorAll('.ico')].some(x=>x.style.backgroundImage.startsWith('url(\"data:image/png'))", 'icono real'); await foto('5-apps');
       await js("[...document.querySelectorAll('.item .b')].find(b=>b.textContent==='⋯').click()"); await dialogo('más'); await foto('5b-mas'); await js("document.querySelector('dialog').close()");
       
       const marca = (n) => js(`[...document.querySelectorAll('.item.app')].find(x=>x.querySelector('.n div').textContent===${JSON.stringify(n)}).querySelector('input').click()`);
@@ -37,6 +37,15 @@ module.exports = (v, app) => {
       await ir('personalizar'); await espera("document.querySelector('.tv .dock')", 'vista'); await js("document.querySelectorAll('.tema')[1].click()"); await new Promise((r) => setTimeout(r, 300)); await foto('6-personalizar');
       await clic(L('Instalar y usar como inicio')); await espera(hayTexto('.b.pri', L('Aplicar a {0} teles', 3)), 'instalado');
       await clic(L('Aplicar a {0} teles', 3)); await espera(hayTexto('.av', L('Aplicado')), 'aplicado');
+      const T = require('../src/tele'), uno = '10.0.0.11:5555', filaEs = (l) => espera(`[...document.querySelectorAll('.pers .lista .n')].map(x=>x.textContent).join()===${JSON.stringify(l)}`, 'fila ' + l);
+      await js("document.querySelectorAll('.chip')[1].click();document.querySelectorAll('.chip')[1].click()"); await espera("document.querySelector('.tv .dock')", 'vista 2');
+      await T.ponerFavoritas(uno, ['org.xbmc.kodi', 'com.stremio.one']); await filaEs('Kodi,Stremio'); await foto('6b-sincronizada'); await espera("document.querySelector('.tv .caja.ico')", 'tarjeta con icono'); if (await js("new Set([...document.querySelectorAll('.tv .caja')].map(x=>Math.round(x.offsetWidth))).size") !== 1) throw new Error('tarjetas de distinto tamaño');
+      await js("document.querySelectorAll('.pers .lista .item .b')[1].click()"); await filaEs('Stremio,Kodi'); // cambio a medias en el PC
+      await T.ponerFavoritas(uno, ['org.xbmc.kodi']); await espera(hayTexto('.av.mal', L('La fila también ha cambiado en la tele. Si pulsas Aplicar, quedará como la ves aquí')), 'aviso de fila'); await filaEs('Stremio,Kodi'); await js("document.querySelectorAll('.av.mal').forEach(x=>x.remove())");
+      await js("(()=>{const b=document.querySelectorAll('#chips .chip');b[1].click();document.querySelectorAll('#chips .chip')[2].click()})()"); await filaEs('Kodi'); // una sola tele: cambiar un color no toca la fila
+      await js("document.querySelectorAll('.tema')[2].click()"); await T.ponerFavoritas(uno, ['com.netflix.ninja', 'org.xbmc.kodi']); await clic(L('Aplicar')); await filaEs('Netflix,Kodi');
+      if ((await T.leerConfig(uno)).favoritas.join() !== 'com.netflix.ninja,org.xbmc.kodi') throw new Error('Aplicar ha pisado la fila de la tele');
+      await js("document.querySelectorAll('#chips .chip')[1].click();document.querySelectorAll('#chips .chip')[2].click()");
       await ir('mando'); await clic(L('Ver pantalla')); await espera("document.querySelector('.pant img')", 'pantalla'); await foto('7-mando');
       await ir('ajustes'); await espera("document.querySelectorAll('main select').length===6", 'ajustes'); await foto('8-ajustes');
       await ir('optimizar'); await espera("document.querySelector('.rueda')", 'optimizar'); await foto('10-optimizar'); await js("[...document.querySelectorAll('main label.item')].find(x=>x.textContent.includes('Stremio')).querySelector('input').click()"); await clic(L('Optimizar')); await dialogo('optimizar'); await acepta(); await espera("document.querySelector('.grande')", 'optimizada'); await foto('10b-optimizada');

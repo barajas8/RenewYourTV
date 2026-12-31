@@ -86,7 +86,7 @@ function sh(c) {
     if (orden === 'leer') o = { config: {}, favoritas: ['com.stremio.one', 'org.xbmc.kodi', 'com.netflix.ninja'], ...(parseFloat(t.apps[LANZADOR].v) >= 2.5 && { appTv: { pkg: '', extra: '' } }), ...t.cfg, ok: true };
     if (orden === 'apptv') t.cfg = { ...t.cfg, appTv: d };
     if (orden === 'apps') o.apps = Object.entries(t.apps).filter(([, a]) => a.n).map(([pkg, a]) => ({ pkg, nombre: a.n }));
-    if (orden === 'imagenes') o.imagenes = {};
+    if (orden === 'imagenes') o.imagenes = Object.fromEntries(d.pkgs.filter((p) => p === 'com.stremio.one').map((p) => [p, { banner: false, datos: fs.readFileSync(require('path').join(__dirname, '..', 'ui', 'icono.png')).toString('base64') }]));
     return `Broadcasting: Intent { ... }\nBroadcast completed: result=1, data="${Buffer.from(JSON.stringify(o)).toString('base64')}"`;
   }
   return '';

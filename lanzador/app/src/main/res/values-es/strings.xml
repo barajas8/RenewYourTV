@@ -8,8 +8,8 @@
     <string name="fila_vacia">Fila vacía · Entra en «Apps» y mantén pulsado OK sobre una app para añadirla aquí</string>
     <string name="apps_ayuda">Mantén pulsado OK sobre una app para añadirla a la fila de inicio</string>
     <string name="todas_en_fila">Todas tus apps están en la fila de inicio.</string>
-    <string name="mover_izq">◀  Mover a la izquierda</string>
-    <string name="mover_der">▶  Mover a la derecha</string>
+    <string name="mover_izq">←  Mover a la izquierda</string>
+    <string name="mover_der">→  Mover a la derecha</string>
     <string name="quitar">✕  Quitar de la fila</string>
     <string name="anadir">★  Añadir a la fila de inicio</string>
     <string name="info_app">ⓘ  Información de la app</string>
@@ -30,4 +30,5 @@
     <string name="sin_senal">Sin señal</string>
     <string name="en_reposo">%1$s · en reposo</string>
     <string name="ultima">ÚLTIMA</string>
+    <string name="abrir">▷  Abrir</string>
 </resources>

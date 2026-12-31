@@ -24,6 +24,7 @@ function h(etq, at = {}, ...hijos) {
   return e;
 }
 const tam = (b) => b >= 1e9 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1048576)} MB` : `${Math.max(b ? 1 : 0, Math.round(b / 1024))} KB`;
+const urlFoto = (f) => `url(data:image/${f.banner ? 'jpeg' : 'png'};base64,${f.datos})`;
 const nombreT = (t) => t.alias || t.nombre || t.ip;
 
 const E = { teles: [], sel: new Set(), pag: 'teles', buscando: false, buscado: false, analisis: null, apps: null, cfg: null, turno: 0 };
@@ -236,7 +237,7 @@ const paginas = {
         h('button', { class: 'b', onclick: () => { marcadas.clear(); dibuja(); } }, 'Desmarcar'), h('button', { class: 'b pri', onclick: quitar }, 'Quitar de la tele'));
     };
     const colores = ['#b3363f', '#3d74c9', '#2b8a62', '#8a5cd6', '#b8742a', '#25858f'];
-    const icono = (a) => { const img = (E.iconos ??= {})[a.pkg]; return h('div', { class: 'ico', style: img ? { backgroundImage: `url(${img})` } : { background: colores[[...a.pkg].reduce((n, c) => n + c.charCodeAt(0), 0) % 6] } }, !img && a.nombre[0].toUpperCase()); };
+    const icono = (a) => { const img = (E.iconos ??= {})[a.pkg]; return h('div', { class: 'ico', style: img ? { backgroundImage: urlFoto(img) } : { background: colores[[...a.pkg].reduce((n, c) => n + c.charCodeAt(0), 0) % 6] } }, !img && a.nombre[0].toUpperCase()); };
     const fila = (a) => {
       const des = a.en.some((x) => x.des), puede = !a.protegida && !quieta(a);
       return h(puede ? 'label' : 'div', { class: 'item app' + (marcadas.has(a.pkg) ? ' on' : '') + (puede || des ? '' : ' fija') },
@@ -280,15 +281,15 @@ const paginas = {
     const nuevas = sel.filter((t) => t.lanzador.version && parseFloat(t.lanzador.version) >= 2);
     if (!E.cfg) {
       main.replaceChildren(cab('Personalizar', 'Leyendo el lanzador…'));
-      const c = { k: { ...BASE }, favs: [], fotos: {}, apps: [], fondoNuevo: null, tocado: false };
+      const c = { k: { ...BASE }, favs: [], fotos: {}, apps: [], fondoNuevo: null, tocado: false, filaTocada: false, cambios: 0, enTele: '', probadas: new Set() };
       const r = await Promise.all(nuevas.map((t) => llamar('apps', t.serie).catch(() => [])));
       const m = new Map(); r.flat().filter((a) => a.abrible && !a.desactivada).forEach((a) => m.set(a.pkg, a.nombre));
       c.apps = [...m].sort((a, b) => a[1].localeCompare(b[1], IDI));
-      if (nuevas[0]) { try { const x = await llamar('leerConfig', nuevas[0].serie); Object.assign(c.k, x.config); c.favs = x.favoritas; } catch (e) { aviso(e.message, true); } }
+      if (nuevas[0]) { try { const x = await llamar('leerConfig', nuevas[0].serie); Object.assign(c.k, x.config); c.favs = x.favoritas; c.enTele = c.favs.join(); } catch (e) { aviso(e.message, true); } }
       if (!vigente()) return;
       E.cfg = c;
-      const todas = c.apps.map((a) => a[0]);
-      (async () => { for (const t of nuevas) { const f = todas.filter((p) => !c.fotos[p]); if (f.length) Object.assign(c.fotos, await llamar('imagenes', t.serie, f).catch(() => ({}))); } if (E.cfg === c && E.pag === 'personalizar') E.vista?.(); })();
+      c.traeFotos = async () => { const todas = c.apps.map((a) => a[0]); for (const t of nuevas) { const f = todas.filter((p) => !c.fotos[p]); if (f.length) Object.assign(c.fotos, await llamar('imagenes', t.serie, f).catch(() => ({}))); } if (E.cfg === c && E.pag === 'personalizar') E.vista?.(); };
+      c.traeFotos();
     }
     const c = E.cfg, k = c.k;
     const temas = await llamar('temas');
@@ -303,19 +304,46 @@ const paginas = {
       tvEl.replaceChildren(k.fondo ? h('div', { class: 'osc', style: { opacity: k.oscurecer / 100 } }) : '',
         h('div', { class: 'sup' }, k.reloj && h('span', { class: 'hora' }, d.toLocaleTimeString(IDI, { hour: 'numeric', minute: '2-digit', hour12: !k.reloj24 }).replace(/\s?[ap]\.?\s?m\.?/i, '')), k.reloj && k.fecha && h('span', { class: 'raya' }), k.fecha && h('span', { class: 'fecha' }, d.toLocaleDateString(IDI, { weekday: 'long', day: 'numeric', month: 'long' })), k.titulo && h('span', { class: 'tit' }, k.titulo),
           h('span', { style: { flex: 1 } }), k.btnEntrada && h('span', { class: 'pil' }, '⇄ Entrada'), k.btnApps && h('span', { class: 'pil' }, '▦ Apps'), h('span', { class: 'pil' }, '⚙ Ajustes')),
-        h('div', { class: 'dock', style: { background: `rgba(0,0,0,${k.dock / 100})` } }, (c.favs.length ? c.favs : ['app.Ejemplo', 'app.Ejemplo']).map((p, i) => { const f = c.fotos[p]; return h('div', { class: 'ap', style: { width: `${w}cqw` } }, h('div', { class: 'caja' + (f && !f.banner ? ' ico' : ''), style: { borderRadius: `${k.radio / 9.6}cqw`, outline: i === 0 ? `.3cqw solid ${k.borde}` : 'none', backgroundImage: f ? `url(data:image/${f.banner ? 'jpeg' : 'png'};base64,${f.datos})` : 'none' } }, f ? '' : nom(p)), h('div', { class: 'et2', style: { visibility: k.etiquetas || i === 0 ? 'visible' : 'hidden' } }, nom(p))); })));
-      const mover = (i, j) => { const [x] = c.favs.splice(i, 1); c.favs.splice(j, 0, x); cambia(); };
+        h('div', { class: 'dock', style: { background: `rgba(0,0,0,${k.dock / 100})` } }, (c.favs.length ? c.favs : ['app.Ejemplo', 'app.Ejemplo']).map((p, i) => { const f = c.fotos[p]; return h('div', { class: 'ap', style: { width: `${w}cqw` } }, h('div', { class: 'caja' + (f && !f.banner ? ' ico' : ''), style: { borderRadius: `${k.radio / 9.6}cqw`, outline: i === 0 ? `.3cqw solid ${k.borde}` : 'none', backgroundImage: f ? urlFoto(f) : 'none' } }, f ? '' : nom(p)), h('div', { class: 'et2', style: { visibility: k.etiquetas || i === 0 ? 'visible' : 'hidden' } }, nom(p))); })));
+      const mover = (i, j) => { const [x] = c.favs.splice(i, 1); c.favs.splice(j, 0, x); fila(); };
       const libres = c.apps.filter((a) => !c.favs.includes(a[0]));
-      favsEl.replaceChildren(...c.favs.map((p, i) => h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, nom(p))), h('button', { class: 'b mini', disabled: !i, 'aria-label': L('Subir {0}', nom(p)), onclick: () => mover(i, i - 1) }, '↑'), h('button', { class: 'b mini', disabled: i === c.favs.length - 1, 'aria-label': L('Bajar {0}', nom(p)), onclick: () => mover(i, i + 1) }, '↓'), h('button', { class: 'b mini', 'aria-label': L('Quitar {0}', nom(p)), onclick: () => { c.favs.splice(i, 1); cambia(); } }, '✕'))),
-        libres.length ? h('select', { 'aria-label': 'Añadir app a la fila', onchange: (e) => { if (e.target.value) { c.favs.push(e.target.value); cambia(); } } }, h('option', { value: '' }, 'Añadir app a la fila…'), libres.map((a) => h('option', { value: a[0] }, a[1]))) : '');
+      favsEl.replaceChildren(...c.favs.map((p, i) => h('div', { class: 'item' }, h('div', { class: 'n' }, h('div', {}, nom(p))), h('button', { class: 'b mini', disabled: !i, 'aria-label': L('Subir {0}', nom(p)), onclick: () => mover(i, i - 1) }, '↑'), h('button', { class: 'b mini', disabled: i === c.favs.length - 1, 'aria-label': L('Bajar {0}', nom(p)), onclick: () => mover(i, i + 1) }, '↓'), h('button', { class: 'b mini', 'aria-label': L('Quitar {0}', nom(p)), onclick: () => { c.favs.splice(i, 1); fila(); } }, '✕'))),
+        libres.length ? h('select', { 'aria-label': 'Añadir app a la fila', onchange: (e) => { if (e.target.value) { c.favs.push(e.target.value); fila(); } } }, h('option', { value: '' }, 'Añadir app a la fila…'), libres.map((a) => h('option', { value: a[0] }, a[1]))) : '');
     };
-    const cambia = () => { c.tocado = true; vista(); };
+    const cambia = () => { c.tocado = true; c.cambios++; vista(); };
+    const fila = () => { c.filaTocada = true; cambia(); };
     const op = (n, el, hz) => h('label', { class: 'op' + (hz ? ' h' : '') }, n, el);
     const col = (n, x) => op(n, h('input', { type: 'color', value: k[x], oninput: (e) => { k[x] = e.target.value; cambia(); } }), true);
     const ran = (n, x, a, b) => op(n, h('input', { type: 'range', min: a, max: b, value: k[x], oninput: (e) => { k[x] = +e.target.value; cambia(); } }));
     const si = (n, x) => op(n, casilla(k[x], (v) => { k[x] = v; cambia(); }, n), true);
-    const bot = (t) => h('button', { class: 'tema', onclick: () => { Object.assign(k, t.k); c.tocado = true; pintar(); } }, h('i', { style: { background: `linear-gradient(135deg, ${t.k.c1}, ${t.k.c2}, ${t.k.c3})` } }), t.n);
-    const aplicar = (e) => ocupado(e.target, async () => { const r = await enTodas(nuevas, (t) => llamar('guardarConfig', t.serie, { config: k, favoritas: c.favs }, !!(k.fondo && c.fondoNuevo)), 'Aplicado'); if (r.length === nuevas.length) c.tocado = false; });
+    const bot = (t) => h('button', { class: 'tema', onclick: () => { Object.assign(k, t.k); c.tocado = true; c.cambios++; pintar(); } }, h('i', { style: { background: `linear-gradient(135deg, ${t.k.c1}, ${t.k.c2}, ${t.k.c3})` } }), t.n);
+    // Con una sola tele, la fila solo se envía si se ha cambiado aquí: así no se pisa lo que se cambie con el mando.
+    const aplicar = (e) => ocupado(e.target, async () => {
+      const n = ++c.cambios, favoritas = c.filaTocada || nuevas.length > 1 ? [...c.favs] : undefined;
+      const r = await enTodas(nuevas, (t) => llamar('guardarConfig', t.serie, { config: { ...k }, favoritas }, !!(k.fondo && c.fondoNuevo)), 'Aplicado');
+      if (r.length !== nuevas.length || n !== c.cambios) return;
+      c.cambios++; c.tocado = c.filaTocada = false; if (favoritas) c.enTele = favoritas.join();
+    });
+    /** Trae lo que se haya cambiado en la propia tele, sin perder lo que esté a medias aquí. */
+    const sincroniza = async () => {
+      if (!nuevas[0] || c.leyendo || document.hidden) return;
+      c.leyendo = true;
+      const n = c.cambios, x = await llamar('leerConfig', nuevas[0].serie).catch(() => null);
+      c.leyendo = false;
+      if (!x || !vigente() || E.cfg !== c || n !== c.cambios) return;
+      const enTele = x.favoritas.join(), otra = enTele !== c.enTele;
+      c.enTele = enTele;
+      if (otra && c.filaTocada) aviso('La fila también ha cambiado en la tele. Si pulsas Aplicar, quedará como la ves aquí', true);
+      else if (otra) c.favs = x.favoritas;
+      if (!c.tocado && Object.keys(BASE).some((q) => (x.config[q] ?? BASE[q]) !== k[q])) { Object.assign(k, BASE, x.config); return pintar(); }
+      if (otra) vista();
+      const sinNombre = x.favoritas.filter((p) => !c.probadas.has(p) && !c.apps.some((a) => a[0] === p));
+      if (!sinNombre.length) return;
+      sinNombre.forEach((p) => c.probadas.add(p)); // apps recién instaladas en la tele
+      for (const a of await llamar('apps', nuevas[0].serie).catch(() => [])) if (a.abrible && !a.desactivada && !c.apps.some((y) => y[0] === a.pkg)) c.apps.push([a.pkg, a.nombre]);
+      c.apps.sort((a, b) => a[1].localeCompare(b[1], IDI));
+      if (vigente()) { vista(); c.traeFotos(); }
+    };
     const poner1 = (e) => ocupado(e.target, async () => { await enTodas(sel.filter((t) => !(t.lanzadorAlDia && t.lanzador.activo)), (t) => llamar('ponerLanzador', t.serie), 'RenewYourTV Launcher listo'); await refrescar(sel); E.cfg = null; if (E.pag === 'personalizar') pintar(); });
     const quitar = async (e) => { const b = e.target; const con = sel.filter((t) => t.lanzador.version); if (await confirmar('¿Quitar el RenewYourTV Launcher?', L('Volverá la pantalla de inicio original en: {0}. Se perderá su configuración.', con.map(nombreT).join(', ')), 'Quitar')) ocupado(b, async () => { await enTodas(con, (t) => llamar('quitarLanzador', t.serie), 'Inicio original restaurado'); await refrescar(con); E.cfg = null; if (E.pag === 'personalizar') pintar(); }); };
     const faltan = sel.filter((t) => !(t.lanzadorAlDia && t.lanzador.activo));
@@ -327,12 +355,14 @@ const paginas = {
     h('div', { class: 'pers' }, h('div', {}, tvEl, k.fondo && !c.fondoNuevo ? h('p', { class: 'tenue peq', style: { marginTop: '8px' } }, 'La tele ya tiene una imagen de fondo propia; aquí se ve el degradado.') : '', h('div', { class: 't', style: { marginTop: '16px' } }, h('h2', {}, 'Fila de inicio'), !c.apps.length && h('p', { class: 'tenue peq' }, 'Disponible cuando el RenewYourTV Launcher 2.0 esté instalado.'), favsEl)),
       h('div', { class: 't' }, h('h2', {}, 'Fondo'), col('Color 1', 'c1'), col('Color 2', 'c2'), col('Color 3', 'c3'),
         op('Dirección', h('select', { onchange: (e) => { k.direccion = e.target.value; cambia(); } }, ['diagonal', 'vertical', 'horizontal'].map((x) => h('option', { value: x, selected: k.direccion === x }, x[0].toUpperCase() + x.slice(1))))),
-        h('div', { class: 'fila', style: { marginBottom: '12px' } }, h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { const u = await llamar('elegirFondo'); if (u) { c.fondoNuevo = u; k.fondo = true; c.tocado = true; pintar(); } }) }, 'Elegir imagen'), k.fondo && h('button', { class: 'b mini', onclick: () => { k.fondo = false; c.fondoNuevo = null; c.tocado = true; pintar(); } }, 'Quitar imagen')),
+        h('div', { class: 'fila', style: { marginBottom: '12px' } }, h('button', { class: 'b mini', onclick: (e) => ocupado(e.target, async () => { const u = await llamar('elegirFondo'); if (u) { c.fondoNuevo = u; k.fondo = true; c.tocado = true; c.cambios++; pintar(); } }) }, 'Elegir imagen'), k.fondo && h('button', { class: 'b mini', onclick: () => { k.fondo = false; c.fondoNuevo = null; c.tocado = true; c.cambios++; pintar(); } }, 'Quitar imagen')),
         k.fondo && ran('Oscurecer imagen', 'oscurecer', 0, 90),
         h('h2', {}, 'Tarjetas'), ran('Tamaño', 'tarjeta', 110, 260), ran('Esquinas', 'radio', 0, 48), ran('Opacidad de la fila', 'dock', 0, 100), col('Borde al seleccionar', 'borde'), si('Mostrar siempre los nombres', 'etiquetas'),
         h('h2', {}, 'Barra superior'), si('Reloj', 'reloj'), si('Formato 24 horas', 'reloj24'), si('Fecha', 'fecha'), si('Botón Apps', 'btnApps'), si('Botón Entrada', 'btnEntrada'),
         op('Texto', h('input', { type: 'text', maxLength: 30, value: k.titulo, placeholder: 'Salón', oninput: (e) => { k.titulo = e.target.value; cambia(); } })))));
     vista();
+    sincroniza();
+    E.reloj = setInterval(sincroniza, 5000);
   },
 
   // ================================================================ Mando

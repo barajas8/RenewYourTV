@@ -545,5 +545,6 @@
  "Quitar límite": "Remove limit",
  "Ver todo lo que usa la memoria": "Show everything using memory",
  "Sin cambios": "No change",
- "Ahora mismo no había más memoria que liberar": "There was no more memory to free right now"
+ "Ahora mismo no había más memoria que liberar": "There was no more memory to free right now",
+ "La fila también ha cambiado en la tele. Si pulsas Aplicar, quedará como la ves aquí": "The row has also changed on the TV. If you press Apply, it will end up as shown here"
 }
